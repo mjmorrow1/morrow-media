@@ -1,0 +1,27 @@
+# SouthBridge Media
+
+> Bridging the gap between media, creators, and sponsorship.
+
+SouthBridge Media is the best company for media, creators, and sponsorships. We connect brands, creators, and events, and we produce the content and campaigns that support those partnerships.
+
+We also design and build websites, and we produce photo, video, and FAA Part 107 drone media for brands, listings, and events.
+
+## Pages
+
+- [Home](https://sbridgemedia.com/): Overview of media, creators, sponsorships, and web and production.
+- [Media](https://sbridgemedia.com/media): Photography, video, drone, social-first content, website creation, and real estate listing media.
+- [Book a listing shoot](https://sbridgemedia.com/book-shoot): Request a real estate listing shoot, including photography, drone, video, and social reels.
+- [Creator Network](https://sbridgemedia.com/creators): Join the network of photographers, influencers, videographers, and content creators. We match creators with brands, events, and destinations for paid partnerships.
+- [Events & Sponsorships](https://sbridgemedia.com/sponsorships): Partner with creators and events to reach engaged audiences.
+- [Legal](https://sbridgemedia.com/legal): LLC formation, sponsor contracts, creator agreements, and event paperwork through an independent attorney at law.
+- [Brands](https://sbridgemedia.com/brands): Content, creator connections, and sponsorships for brands.
+- [Services](https://sbridgemedia.com/services): Overview of media, marketing, creator partnerships, and event sponsorships.
+- [Contact](https://sbridgemedia.com/contact): Start a project as a brand, creator, event organizer, or website client.
+- [Photo credits](https://sbridgemedia.com/credits): Credits for photographs used on this website.
+
+## Contact options
+
+- [I'm a Brand](https://sbridgemedia.com/contact?type=brand)
+- [I'm a Creator](https://sbridgemedia.com/contact?type=creator)
+- [I'm an Event Organizer](https://sbridgemedia.com/contact?type=event)
+- [I need a website](https://sbridgemedia.com/contact?type=website)

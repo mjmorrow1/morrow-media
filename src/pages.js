@@ -698,7 +698,11 @@ function thanks() {
 }
 
 function notFound() {
-  return layout({ title: 'Not found', body: pageHero({ eyebrow: '404', title: 'Nothing here.', cta: '<a class="btn btn-solid" href="/">Back home</a>' }) });
+  return layout({
+    title: 'Not found',
+    description: 'This page could not be found on the SouthBridge Media website.',
+    body: pageHero({ eyebrow: '404', title: 'Nothing here.', cta: '<a class="btn btn-solid" href="/">Back home</a>' })
+  });
 }
 
 module.exports = { credits, home, services, media, marketing, creators, brands, sponsorships, legal, about, contact, thanks, notFound };
