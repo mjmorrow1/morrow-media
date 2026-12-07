@@ -117,3 +117,8 @@ Admin-only chat where Matt can ask Grok to change live site copy and CSS. Code: 
 Read-only checklist for administrators. Source: `cf/setup-src.js` (inlined by `scripts/build-cf.js`). It uses the existing admin login, navigation, and security headers.
 
 Change a status only after a new check, and say what was observed. Do not mark GitHub import, mail, or an optional integration complete just because this page exists. The page does not save checkboxes or call providers. Preview with `node scripts/worker-dev.js`, then `npm run setup-guide-check`. Publishing it to the live Worker is a separate deploy and is not part of editing the checklist. Secret names are in `SECRETS.md`; never put values in the guide.
+
+
+## t445u Phase 2 publish (6 Dec 2026)
+
+Published from a live-site snapshot, not from this repo tree. See `live-snapshots/2026-12-06-t445u/`. Worker `morrow-media` was patched to add `/influencer-marketing` and 301 `/brands` to it (version `a0657fcb-51a1-48bd-ab0c-9970c1775355`). Rollback Worker version: `f38d7d35-c555-43ec-afae-8063267de6b4`. KV backups under `/_backups/t445u/`. A Cloudflare cache purge of robots.txt and sitemap.xml was blocked (missing `cache.purge` permission) and still needs to be run.
