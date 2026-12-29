@@ -949,18 +949,22 @@ async function admin(req, env, url, p) {
     headers.delete('content-length');
     return new Response(html, { status: res.status, headers });
   };
-  if (who.role !== 'owner' && !(await usersHas(who, env, 'dashboard'))) {
+  const canAgreements = who.role === 'owner' || await usersHas(who, env, 'agreements');
+  if (who.role !== 'owner' && !(await usersHas(who, env, 'dashboard')) && !canAgreements) {
     if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
     return new Response(adminDoc('No access', usersBlockedHtml()), { status: 403, headers: adminHeaders() });
   }
-  const salesRep = who.role !== 'owner' && await usersHas(who, env, 'agreements');
+  const salesRep = who.role !== 'owner' && canAgreements;
   if (salesRep) {
+    if (p === '/admin' && url.search) {
+      return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+    }
+    if (p === '/admin' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
+    }
     const dealPath = p === '/admin/deals' || p.startsWith('/admin/deals/');
     if (!dealPath) {
       if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
-      if (req.method === 'GET' || req.method === 'HEAD') {
-        return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
-      }
       return new Response('Not allowed', { status: 403, headers: adminHeaders() });
     }
   }

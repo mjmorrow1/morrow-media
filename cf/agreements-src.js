@@ -817,7 +817,14 @@ async function agrRepHome(env, who, msg, origin) {
     </form>
     <h2>Your agreements</h2>
     ${agrRepDealTable(deals, commByDeal)}
-    ${await agrSignLinksHtml(env, deals, origin)}</div>`;
+    ${await agrSignLinksHtml(env, deals, origin)}
+    <h2>Change password</h2>
+    <form class="agr-form" method="post" action="/admin/deals/password">
+      <label class="wide"><span>Current password</span><input type="password" name="current" required minlength="10" maxlength="200" autocomplete="current-password"></label>
+      <label><span>New password</span><input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password"></label>
+      <label><span>Confirm password</span><input type="password" name="confirm" required minlength="10" maxlength="200" autocomplete="new-password"></label>
+      <div class="wide"><button class="agr-btn" type="submit">Save password</button></div>
+    </form></div>`;
   return agrAdminShell('Sales', 'deals', body, msg);
 }
 
@@ -828,6 +835,25 @@ async function agreementsAdmin(req, env, url, p, who) {
   }
   const owner = agrIsOwner(who, env);
   const msg = url.searchParams.get('msg') || '';
+
+  if (p === '/admin/deals/password' && req.method === 'POST') {
+    if (owner) return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+    const b = await readBody(req);
+    const current = String(b.current || '');
+    const password = String(b.password || '');
+    const confirm = String(b.confirm || '');
+    const row = await usersGet(env, who.email);
+    const currentOk = row && row.pass_hash ? await usersVerify(current, row.pass_hash) : false;
+    if (!currentOk) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent('Current password was not correct.') } });
+    if (password !== confirm) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent('Those passwords do not match.') } });
+    const set = await usersSetPassword(env, who.email, password);
+    if (!set.ok) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent(set.error) } });
+    const fresh = await usersGet(env, who.email);
+    const session = await usersMakeUserSession(env, who.email, fresh.pass_hash);
+    const headers = new Headers({ location: '/admin/deals?msg=' + encodeURIComponent('Password saved.'), 'cache-control': 'no-store' });
+    headers.append('set-cookie', cookieSet(session, SESSION_TTL));
+    return new Response(null, { status: 303, headers });
+  }
 
   if (p === '/admin/deals' && req.method === 'GET') {
     if (!owner) return agrRepHome(env, who, msg, usersOrigin(url));

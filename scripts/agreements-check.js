@@ -348,7 +348,7 @@ async function signStripe(secret, payload) {
     const grants = await fetch(base3 + '/admin/users/permissions', {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
-      body: 'email=' + encodeURIComponent(email) + '&perm=dashboard&perm=agreements',
+      body: 'email=' + encodeURIComponent(email) + '&perm=agreements',
       redirect: 'manual',
     });
     assert(grants.status === 303, 'could not grant agreements to ' + email);
@@ -367,12 +367,12 @@ async function signStripe(secret, payload) {
   const repCookie = cookieFrom(repLogin);
   const home = await fetch(base3 + '/admin', { headers: { cookie: repCookie }, redirect: 'manual' });
   assert(home.status === 302 && home.headers.get('location') === '/admin/deals', 'rep /admin did not redirect to the sales screen');
-  const usersHop = await fetch(base3 + '/admin/users', { headers: { cookie: repCookie }, redirect: 'manual' });
-  assert(usersHop.status === 302 && usersHop.headers.get('location') === '/admin/deals', 'rep could still open Users');
-  const setupHop = await fetch(base3 + '/admin/setup', { headers: { cookie: repCookie }, redirect: 'manual' });
-  assert(setupHop.status === 302 && setupHop.headers.get('location') === '/admin/deals', 'rep could still open the setup guide');
-  const crmHop = await fetch(base3 + '/admin/crm', { headers: { cookie: repCookie }, redirect: 'manual' });
-  assert(crmHop.status === 302 && crmHop.headers.get('location') === '/admin/deals', 'rep could still open CRM');
+  const grants = db3.prepare('SELECT perm FROM admin_user_permissions WHERE email = ? ORDER BY perm').all('alex@example.com').map((r) => r.perm);
+  assert(grants.length === 1 && grants[0] === 'agreements', 'rep was not limited to the agreements permission: ' + grants.join(','));
+  for (const path of ['/admin/users', '/admin/permissions', '/admin/setup', '/admin/crm', '/admin/contacts', '/admin/export/brands.csv', '/admin?t=brands', '/admin/invoices', '/admin/agreements/template']) {
+    const hop = await fetch(base3 + path, { headers: { cookie: repCookie }, redirect: 'manual' });
+    assert(hop.status === 403, 'agreements-only rep was not forbidden on ' + path + ': ' + hop.status);
+  }
 
   const sales = await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } });
   const salesHtml = await sales.text();
@@ -382,6 +382,7 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Send an agreement'), 'rep screen missing the send form');
   assert(salesHtml.includes('name="customer_name"') && salesHtml.includes('name="customer_email"') && salesHtml.includes('name="plan_key"'), 'rep send form is missing required fields');
   assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
+  assert(salesHtml.includes('Change password') && salesHtml.includes('action="/admin/deals/password"'), 'rep screen missing change password');
   assert(salesHtml.includes('Base Plan commission is $300'), 'rep screen missing the Base Plan commission');
   assert(!salesHtml.includes('>Users<') && !salesHtml.includes('>Permissions<') && !salesHtml.includes('Setup guide') && !salesHtml.includes('>CRM<'), 'rep nav still shows owner sections');
   assert(!salesHtml.includes('Agreement template') && !salesHtml.includes('Commission settings'), 'rep screen still shows owner agreement tools');
@@ -431,6 +432,38 @@ async function signStripe(secret, payload) {
   db3.prepare(`UPDATE agreement_commissions SET status = 'paid', paid_at = '2026-12-29' WHERE deal_id = ?`).run(deal3.id);
   const paidHtml = await (await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } })).text();
   assert(paidHtml.includes('Paid'), 'paid commission status missing');
+
+  const badPass = await fetch(base3 + '/admin/deals/password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: repCookie },
+    body: 'current=wrong-password&password=rep-password-2&confirm=rep-password-2',
+    redirect: 'manual',
+  });
+  assert(badPass.status === 303 && decodeURIComponent(badPass.headers.get('location') || '').includes('Current password was not correct'), 'wrong current password was accepted');
+  const changed = await fetch(base3 + '/admin/deals/password', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: repCookie },
+    body: 'current=rep-password-1&password=rep-password-2&confirm=rep-password-2',
+    redirect: 'manual',
+  });
+  assert(changed.status === 303, 'password change failed: ' + changed.status);
+  const newCookie = cookieFrom(changed) || repCookie;
+  const oldLogin = await fetch(base3 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'email=alex%40example.com&password=rep-password-1',
+    redirect: 'manual',
+  });
+  assert(oldLogin.status !== 303, 'old password still signed in');
+  const newLogin = await fetch(base3 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'email=alex%40example.com&password=rep-password-2',
+    redirect: 'manual',
+  });
+  assert(newLogin.status === 303 && newLogin.headers.get('location') === '/admin/deals', 'new password did not sign in to the sales screen');
+  const afterPass = await fetch(base3 + '/admin/deals', { headers: { cookie: newCookie } });
+  assert(afterPass.status === 200, 'session after password change could not open the sales screen');
 
   const blairLogin = await fetch(base3 + '/admin/login', {
     method: 'POST',
