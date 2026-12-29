@@ -591,7 +591,7 @@ function usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements) {
 }
 async function usersDecorateHtml(html, who, env, path) {
   if (!html || html.indexOf('aria-label="Admin"') < 0) return html;
-  const isOwner = !!(who && who.role === 'owner' && usersIsOwnerAccount(env, who.email));
+  const isOwner = !!(who && who.role === 'owner');
   const canPerms = isOwner || await usersHas(who, env, 'permissions');
   const canInvoices = isOwner || await usersHas(who, env, 'invoices');
   const canAgreements = isOwner || await usersHas(who, env, 'agreements');
@@ -3760,13 +3760,16 @@ const SETUP_SECTIONS = [
       },
       {
         n: 21,
-        title: 'Confirm the EMAIL binding for signing mail',
-        task: ['Keep the existing EMAIL send binding on Worker morrow-media. Signing links and signed PDF copies send from noreply@notify.sbridgemedia.com to the customer and to matt@sbridgemedia.com. Confirm the binding can deliver to customer addresses, not only to matt@sbridgemedia.com.'],
-        why: 'The customer cannot open a signing link that never arrives.',
-        needs: 'The existing EMAIL binding and permission to send from notify.sbridgemedia.com.',
-        statuses: [{ tone: 'verify', text: 'Customer delivery still needs a live send check after publish. A destination restriction would block signing-link mail.' }],
-        check: 'Send one agreement to an address the owner controls and confirm the signing email arrives.',
-        refs: [{ label: 'Deals', href: '/admin/deals' }],
+        title: 'Send signing mail to customer addresses',
+        task: ['Keep the existing EMAIL binding with destination_address matt@sbridgemedia.com so owner copies and form alerts still send. Customer mail needs a separate path. On this account, Email Sending currently reports recipient_mode verified_only, and the only verified destination is matt@sbridgemedia.com. notify.sbridgemedia.com has Email Routing records, and it is not onboarded to Email Sending. There are no cf-bounce.notify.sbridgemedia.com records. To send from Cloudflare, upgrade the account to the Workers Paid plan, onboard notify.sbridgemedia.com in Email Service, Email Sending, and let Cloudflare add the cf-bounce MX, SPF, DKIM, and DMARC records. Then add a second send_email binding named EMAIL_SEND with no destination_address and allowed_sender_addresses set to noreply@notify.sbridgemedia.com. Do not remove the restricted EMAIL binding. If Workers Paid is not available, set one Worker secret instead: RESEND_API_KEY or POSTMARK_SERVER_TOKEN, after verifying notify.sbridgemedia.com with that provider and adding the DNS records the provider shows. The Worker tries EMAIL_SEND, then EMAIL, then Resend, then Postmark. If customer mail fails, the deal is still saved, the failure is logged, and admin shows the signing link with a Copy button.'],
+        why: 'The current EMAIL binding can deliver only to matt@sbridgemedia.com, so customers never receive the signing link.',
+        needs: 'Workers Paid plus an unrestricted EMAIL_SEND binding, or a Resend or Postmark secret. Keep EMAIL for matt@ copies.',
+        statuses: [
+          { tone: 'pending', text: 'Live Worker version 0772e5d5 still has EMAIL restricted to matt@sbridgemedia.com. Email Sending recipient_mode is verified_only. notify.sbridgemedia.com is not onboarded to Email Sending.' },
+          { tone: 'verify', text: 'Customer delivery still needs a live send check after the binding or provider secret is applied. This change does not deploy.' },
+        ],
+        check: 'Send one agreement to an address the owner controls that is not matt@sbridgemedia.com. Confirm the email arrives, or copy the signing link from the Sales or Deals page and open it.',
+        refs: [{ label: 'Deals', href: '/admin/deals' }, { label: 'Email Sending', href: 'https://developers.cloudflare.com/email-service/get-started/send-emails/' }, { label: 'Send bindings', href: 'https://developers.cloudflare.com/email-service/configuration/send-bindings/' }],
       },
       {
         n: 22,

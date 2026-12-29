@@ -458,6 +458,151 @@ async function signStripe(secret, payload) {
   assert(ownerComm.includes('Commission by rep'), 'owner commissions view missing the all-reps summary');
 
   server3.close();
+
+  const db4 = new Database(':memory:');
+  db4.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db4.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db4.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const emails4 = [];
+  const resendCalls = [];
+  const env4 = {
+    DB: d1(db4),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: {
+      async send(msg) {
+        if (String(msg.to || '').toLowerCase() !== 'matt@sbridgemedia.com') {
+          const err = new Error('destination address not allowed');
+          err.code = 'E_RECIPIENT_NOT_ALLOWED';
+          throw err;
+        }
+        emails4.push(msg);
+        return { messageId: 'owner_' + emails4.length };
+      },
+    },
+    RESEND_API_KEY: 're_test_mock',
+    MAIL_FETCH: async (url, opts) => {
+      resendCalls.push({ url, opts });
+      return { ok: true, status: 200, json: async () => ({ id: 're_msg_1' }) };
+    },
+  };
+  const W4 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?mail=' + Date.now())).default;
+  let port4 = 0;
+  const server4 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.13' };
+    const r = await W4.fetch(new Request('http://127.0.0.1:' + port4 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env4, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server4.listen(0, '127.0.0.1', resolve));
+  port4 = server4.address().port;
+  const base4 = 'http://127.0.0.1:' + port4;
+  const login4 = await fetch(base4 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie4 = (login4.headers.getSetCookie ? login4.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const send4 = await fetch(base4 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4, cookie: cookie4 },
+    body: 'customer_name=Avery+Cole&business_name=Cole+Books&customer_email=avery%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(send4.status === 303, 'restricted EMAIL send failed: ' + send4.status);
+  assert(resendCalls.length === 1, 'customer mail did not fall back to Resend');
+  assert(String(resendCalls[0].url).includes('api.resend.com'), 'Resend URL missing');
+  const resendBody = JSON.parse(resendCalls[0].opts.body);
+  assert(resendBody.to[0] === 'avery@example.com', 'Resend did not target the customer');
+  const deal4 = db4.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('avery@example.com');
+  assert(deal4 && deal4.sign_token_enc, 'signing token was not stored for copy links');
+  const deals4 = await (await fetch(base4 + '/admin/deals', { headers: { cookie: cookie4 } })).text();
+  assert(deals4.includes('data-copy="sign-link-' + deal4.id + '"'), 'owner deals page missing Copy button');
+  assert(deals4.includes('/agreement/'), 'owner deals page missing signing link');
+  const detail4 = await (await fetch(base4 + '/admin/deals/' + deal4.id, { headers: { cookie: cookie4 } })).text();
+  assert(detail4.includes('Copy') && detail4.includes('/agreement/'), 'deal page missing copyable signing link');
+  const token4 = (detail4.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
+  assert(token4, 'stored signing link missing token');
+  const signed4 = await fetch(base4 + '/agreement/' + token4 + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4 },
+    body: 'consent=1&signer_name=Avery+Cole',
+    redirect: 'manual',
+  });
+  assert(signed4.status === 303, 'sign after copied link failed');
+  assert(emails4.some((m) => m.to === 'matt@sbridgemedia.com'), 'owner signed copy did not use the restricted EMAIL binding');
+  assert(resendCalls.length >= 2, 'signed customer copy did not use Resend');
+
+  const db5 = new Database(':memory:');
+  db5.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db5.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db5.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const env5 = {
+    DB: d1(db5),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: {
+      async send(msg) {
+        const err = new Error('destination address not allowed');
+        err.code = 'E_RECIPIENT_NOT_ALLOWED';
+        throw err;
+      },
+    },
+  };
+  const W5 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?fail=' + Date.now())).default;
+  let port5 = 0;
+  const server5 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.14' };
+    const r = await W5.fetch(new Request('http://127.0.0.1:' + port5 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env5, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server5.listen(0, '127.0.0.1', resolve));
+  port5 = server5.address().port;
+  const base5 = 'http://127.0.0.1:' + port5;
+  const login5 = await fetch(base5 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base5 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie5 = (login5.headers.getSetCookie ? login5.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const send5 = await fetch(base5 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base5, cookie: cookie5 },
+    body: 'customer_name=No+Mail&business_name=No+Mail+Co&customer_email=nomail%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(send5.status === 303, 'failed mail should still save the deal');
+  assert(String(send5.headers.get('location') || '').includes('email%20did%20not%20send') || decodeURIComponent(send5.headers.get('location') || '').includes('email did not send'), 'failed mail message missing');
+  const deal5 = db5.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('nomail@example.com');
+  assert(deal5, 'deal was not saved after mail failure');
+  const failPage = await (await fetch(base5 + '/admin/deals/' + deal5.id, { headers: { cookie: cookie5 } })).text();
+  assert(failPage.includes('data-copy="sign-link-' + deal5.id + '"') && failPage.includes('/agreement/'), 'failed mail page missing copyable signing link');
+  const failEvent = db5.prepare('SELECT kind FROM agreement_events WHERE deal_id = ? AND kind = ?').get(deal5.id, 'email_failed');
+  assert(failEvent, 'mail failure was not logged on the deal');
+
+  server4.close();
+  server5.close();
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);

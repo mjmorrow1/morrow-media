@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS agreement_deals (
   rep_email TEXT NOT NULL,
   token_hash TEXT NOT NULL UNIQUE,
   token_expires_at TEXT NOT NULL,
+  sign_token_enc TEXT,
   rendered_html TEXT,
   rendered_sha256 TEXT,
   signer_name TEXT,

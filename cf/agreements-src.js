@@ -136,6 +136,10 @@ const AGR_CSS = `
 .agr-rep-body .top nav a,.agr-rep-body .top a.l,.agr-rep-body .top button.l{border-radius:6px}
 .agr-totals td{font:500 28px/1.15 var(--sans);letter-spacing:-.03em}
 .agr-rep .agr-form{margin:0 0 8px}
+.agr-copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 16px}
+.agr-copy input{flex:1;min-width:16rem}
+.agr-linkrow{padding:12px 0;border-top:1px solid var(--line)}
+.agr-linkrow p{margin:0 0 6px}
 @media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow:auto}.agr-totals{display:table;overflow:visible}.agr-totals td{font-size:22px}.agr-rep .agr-deals,.agr-rep .agr-deals tbody,.agr-rep .agr-deals tr,.agr-rep .agr-deals td{display:block;width:100%}.agr-rep .agr-deals thead{display:none}.agr-rep .agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-rep .agr-deals td{border:0;padding:3px 0}.agr-rep .agr-deals td:before{content:attr(data-label);display:block;font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
 `;
 
@@ -240,6 +244,7 @@ async function agrEnsure(env) {
     )`).run();
   } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE contacts ADD COLUMN owner_email TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN sign_token_enc TEXT').run(); } catch (_) {}
 }
 
 async function agrSetting(env, key, fallback) {
@@ -398,8 +403,12 @@ function agrB64(bytes) {
   return btoa(s);
 }
 
-async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
-  if (!env.EMAIL || typeof env.EMAIL.send !== 'function') return { ok: false, error: 'Email binding is not available.' };
+function agrMailError(err) {
+  const code = err && err.code ? String(err.code) + ' ' : '';
+  return (code + String((err && err.message) || err || 'send failed')).slice(0, 400);
+}
+
+function agrMailMessage(to, subject, text, pdfBytes, filename) {
   const msg = {
     from: { email: AGR_FROM, name: AGR_FROM_NAME },
     to,
@@ -409,12 +418,165 @@ async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
   if (pdfBytes) {
     msg.attachments = [{ filename: filename || 'agreement.pdf', content: agrB64(pdfBytes), type: 'application/pdf', disposition: 'attachment' }];
   }
-  try {
-    const result = await env.EMAIL.send(msg);
-    return { ok: true, id: result && result.messageId };
-  } catch (err) {
-    return { ok: false, error: String(err && err.message || err).slice(0, 400) };
+  return msg;
+}
+
+async function agrSendViaBinding(binding, msg) {
+  const result = await binding.send(msg);
+  return { ok: true, id: result && result.messageId, via: 'binding' };
+}
+
+async function agrSendViaResend(env, msg) {
+  const key = String(env.RESEND_API_KEY || '').trim();
+  if (!key) return null;
+  const payload = {
+    from: AGR_FROM_NAME + ' <' + AGR_FROM + '>',
+    to: [msg.to],
+    subject: msg.subject,
+    text: msg.text,
+  };
+  if (msg.attachments) payload.attachments = msg.attachments.map((a) => ({ filename: a.filename, content: a.content }));
+  const fetchFn = env.MAIL_FETCH || fetch;
+  const res = await fetchFn('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: 'Resend ' + res.status + ' ' + String(json.message || json.error || 'send failed').slice(0, 200) };
+  return { ok: true, id: json.id, via: 'resend' };
+}
+
+async function agrSendViaPostmark(env, msg) {
+  const key = String(env.POSTMARK_SERVER_TOKEN || '').trim();
+  if (!key) return null;
+  const payload = {
+    From: AGR_FROM_NAME + ' <' + AGR_FROM + '>',
+    To: msg.to,
+    Subject: msg.subject,
+    TextBody: msg.text,
+    MessageStream: 'outbound',
+  };
+  if (msg.attachments) {
+    payload.Attachments = msg.attachments.map((a) => ({ Name: a.filename, Content: a.content, ContentType: a.type || 'application/pdf' }));
   }
+  const fetchFn = env.MAIL_FETCH || fetch;
+  const res = await fetchFn('https://api.postmarkapp.com/email', {
+    method: 'POST',
+    headers: { 'X-Postmark-Server-Token': key, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || Number(json.ErrorCode || 0) !== 0) return { ok: false, error: 'Postmark ' + res.status + ' ' + String(json.Message || 'send failed').slice(0, 200) };
+  return { ok: true, id: json.MessageID, via: 'postmark' };
+}
+
+async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
+  const msg = agrMailMessage(to, subject, text, pdfBytes, filename);
+  const errors = [];
+  const bindings = [];
+  if (env.EMAIL_SEND && typeof env.EMAIL_SEND.send === 'function') bindings.push(['EMAIL_SEND', env.EMAIL_SEND]);
+  if (env.EMAIL && typeof env.EMAIL.send === 'function') bindings.push(['EMAIL', env.EMAIL]);
+  for (const [name, binding] of bindings) {
+    try {
+      const sent = await agrSendViaBinding(binding, msg);
+      return sent;
+    } catch (err) {
+      const detail = name + ': ' + agrMailError(err);
+      errors.push(detail);
+      console.error('agreement email failed', to, detail);
+    }
+  }
+  try {
+    const resend = await agrSendViaResend(env, msg);
+    if (resend && resend.ok) return resend;
+    if (resend && !resend.ok) {
+      errors.push(resend.error);
+      console.error('agreement email failed', to, resend.error);
+    }
+  } catch (err) {
+    const detail = 'Resend: ' + agrMailError(err);
+    errors.push(detail);
+    console.error('agreement email failed', to, detail);
+  }
+  try {
+    const postmark = await agrSendViaPostmark(env, msg);
+    if (postmark && postmark.ok) return postmark;
+    if (postmark && !postmark.ok) {
+      errors.push(postmark.error);
+      console.error('agreement email failed', to, postmark.error);
+    }
+  } catch (err) {
+    const detail = 'Postmark: ' + agrMailError(err);
+    errors.push(detail);
+    console.error('agreement email failed', to, detail);
+  }
+  const error = errors.length ? errors.join('; ') : 'No customer mail path is configured.';
+  if (!errors.length) console.error('agreement email failed', to, error);
+  return { ok: false, error };
+}
+
+async function agrMailKey(env) {
+  const secret = String(env.SESSION_SECRET || '');
+  if (!secret) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+  return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+function agrB64Bytes(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let s = '';
+  for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+  return btoa(s);
+}
+function agrUnb64Bytes(s) {
+  const bin = atob(String(s || ''));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function agrSealToken(env, token) {
+  const key = await agrMailKey(env);
+  if (!key || !token) return '';
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token));
+  return agrB64Bytes(iv) + '.' + agrB64Bytes(ct);
+}
+async function agrOpenToken(env, packed) {
+  const key = await agrMailKey(env);
+  const parts = String(packed || '').split('.');
+  if (!key || parts.length !== 2) return '';
+  try {
+    const iv = agrUnb64Bytes(parts[0]);
+    const ct = agrUnb64Bytes(parts[1]);
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return new TextDecoder().decode(plain);
+  } catch (_) {
+    return '';
+  }
+}
+async function agrDealSignLink(env, deal, origin) {
+  if (!deal || deal.status === 'void') return '';
+  const token = await agrOpenToken(env, deal.sign_token_enc);
+  if (!token) return '';
+  return String(origin || '').replace(/\/$/, '') + '/agreement/' + token;
+}
+function agrCopyLinkHtml(id, link) {
+  if (!link) return '';
+  const inputId = 'sign-link-' + id;
+  return `<div class="agr-copy"><input id="${inputId}" readonly value="${agrEsc(link)}" aria-label="Signing link"><button class="agr-btn sec" type="button" data-copy="${inputId}">Copy</button></div>`;
+}
+async function agrSignLinksHtml(env, deals, origin) {
+  const open = (deals || []).filter((d) => d.status !== 'void');
+  if (!open.length) return '';
+  const rows = [];
+  for (const deal of open) {
+    const link = await agrDealSignLink(env, deal, origin);
+    const body = link
+      ? agrCopyLinkHtml(deal.id, link)
+      : `<form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`;
+    rows.push(`<div class="agr-linkrow"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a>, ${agrEsc(deal.customer_email)}</p>${body}</div>`);
+  }
+  return `<h2>Signing links</h2><p class="agr-lead">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p>${rows.join('')}`;
 }
 
 function agrStripeReady(env) {
@@ -635,7 +797,7 @@ async function agrOwnerRepSummaryHtml(env) {
   return `<h2>Commission by rep</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Rep</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
 }
 
-async function agrRepHome(env, who, msg) {
+async function agrRepHome(env, who, msg, origin) {
   const deals = await agrListDeals(env, who, '');
   const commByDeal = await agrCommissionMap(env, who);
   const totals = agrCommissionTotals(deals, commByDeal);
@@ -654,7 +816,8 @@ async function agrRepHome(env, who, msg) {
       <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
     </form>
     <h2>Your agreements</h2>
-    ${agrRepDealTable(deals, commByDeal)}</div>`;
+    ${agrRepDealTable(deals, commByDeal)}
+    ${await agrSignLinksHtml(env, deals, origin)}</div>`;
   return agrAdminShell('Sales', 'deals', body, msg);
 }
 
@@ -667,13 +830,14 @@ async function agreementsAdmin(req, env, url, p, who) {
   const msg = url.searchParams.get('msg') || '';
 
   if (p === '/admin/deals' && req.method === 'GET') {
-    if (!owner) return agrRepHome(env, who, msg);
+    if (!owner) return agrRepHome(env, who, msg, usersOrigin(url));
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
+      ${await agrSignLinksHtml(env, rows, usersOrigin(url))}
       ${agrStatusTabs('/admin/deals', status)}${table}`;
     return agrAdminShell('Deals', 'deals', body, msg);
   }
@@ -727,20 +891,39 @@ async function agreementsAdmin(req, env, url, p, who) {
     }
     const token = agrToken();
     const tokenHash = await agrSha256(token);
+    const tokenEnc = await agrSealToken(env, token);
     const ttlH = Number(await agrSetting(env, 'sign_ttl_hours', '336')) || 336;
     const exp = new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
     const now = agrNow();
     const publicId = agrPublicId();
-    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?)`)
-      .bind(publicId, contactId, name, business, email, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, now, now, now).run();
+    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sign_token_enc, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(publicId, contactId, name, business, email, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, tokenEnc, now, now, now).run();
     const dealId = ins.meta.last_row_id;
     await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
     const origin = usersOrigin(url);
     const link = origin + '/agreement/' + token;
     const mail = await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
-    const note = mail.ok ? 'Agreement sent.' : 'The deal was saved, but the email did not send: ' + mail.error;
+    if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
+    const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and send it to the customer.';
     const next = owner ? '/admin/deals/' + dealId : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
+  }
+
+  const relink = p.match(/^\/admin\/deals\/(\d+)\/relink$/);
+  if (relink && req.method === 'POST') {
+    const deal = await agrDealById(env, Number(relink[1]));
+    if (!agrCanSeeDeal(who, env, deal)) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    if (deal.status === 'void') return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id } });
+    const token = agrToken();
+    const tokenHash = await agrSha256(token);
+    const tokenEnc = await agrSealToken(env, token);
+    const ttlH = Number(await agrSetting(env, 'sign_ttl_hours', '336')) || 336;
+    const exp = new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
+    await env.DB.prepare('UPDATE agreement_deals SET token_hash = ?, token_expires_at = ?, sign_token_enc = ?, updated_at = ? WHERE id = ?')
+      .bind(tokenHash, exp, tokenEnc, agrNow(), deal.id).run();
+    await agrEvent(env, deal.id, 'relink', 'A new signing link was issued.', who.email);
+    const next = owner ? '/admin/deals/' + deal.id : '/admin/deals';
+    return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent('New signing link ready. Copy it and send it to the customer.') } });
   }
 
   const detail = p.match(/^\/admin\/deals\/(\d+)$/);
@@ -762,6 +945,7 @@ async function agreementsAdmin(req, env, url, p, who) {
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
         ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
       </div>
+      ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<h2>Signing link</h2>${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}` : `<h2>Signing link</h2><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`)}
       <dl>
         <div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
@@ -940,8 +1124,10 @@ async function agreementsPublic(req, env, url, p) {
     await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
     await agrEvent(env, deal.id, 'signed', 'Signed by ' + signer + '. Hash ' + sha + '.', signer);
     const mailText = 'Attached is the signed SouthBridge Media website plan agreement for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
-    await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
-    await agrSendEmail(env, AGR_OWNER, 'Signed website plan agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+    const customerMail = await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
+    if (!customerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to customer failed: ' + customerMail.error, frozen.customer_email);
+    const ownerMail = await agrSendEmail(env, AGR_OWNER, 'Signed website plan agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+    if (!ownerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to owner failed: ' + ownerMail.error, AGR_OWNER);
     return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
   }
 
