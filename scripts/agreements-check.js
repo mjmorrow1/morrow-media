@@ -281,6 +281,183 @@ async function signStripe(secret, payload) {
   assert(signedUnconfigured.status === 503, 'configured-looking webhook crashed or was accepted without a secret: ' + signedUnconfigured.status);
 
   server2.close();
+
+  const db3 = new Database(':memory:');
+  db3.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db3.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db3.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const emails3 = [];
+  const env3 = {
+    DB: d1(db3),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    STRIPE_SECRET_KEY: 'sk_test_mock',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_mock',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test_mock',
+    EMAIL: { async send(msg) { emails3.push(msg); return { messageId: 'msg_' + emails3.length }; } },
+    STRIPE_FETCH: async () => ({ ok: true, json: async () => ({ data: [], id: 'mock' }) }),
+  };
+  const W3 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?rep=' + Date.now())).default;
+  let port3 = 0;
+  const server3 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.12' };
+    const r = await W3.fetch(new Request('http://127.0.0.1:' + port3 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env3, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server3.listen(0, '127.0.0.1', resolve));
+  port3 = server3.address().port;
+  const base3 = 'http://127.0.0.1:' + port3;
+  const cookieFrom = (res) => (res.headers.getSetCookie ? res.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const ownerLogin3 = await fetch(base3 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const ownerCookie3 = cookieFrom(ownerLogin3);
+  assert(ownerLogin3.headers.get('location') === '/admin', 'owner login should still land on the dashboard');
+
+  async function makeRep(email) {
+    const made = await fetch(base3 + '/admin/users', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
+      body: 'email=' + encodeURIComponent(email),
+      redirect: 'manual',
+    });
+    assert(made.status === 303, 'could not provision ' + email + ': ' + made.status);
+    const issued = String(made.headers.get('location') || '').match(/issued=([^&]+)/);
+    assert(issued, 'setup token missing for ' + email);
+    const token = decodeURIComponent(issued[1]);
+    const setPass = await fetch(base3 + '/admin/setup-account', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+      body: 'token=' + encodeURIComponent(token) + '&password=rep-password-1&confirm=rep-password-1',
+      redirect: 'manual',
+    });
+    assert(setPass.status === 303, 'could not set password for ' + email);
+    const grants = await fetch(base3 + '/admin/users/permissions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
+      body: 'email=' + encodeURIComponent(email) + '&perm=dashboard&perm=agreements',
+      redirect: 'manual',
+    });
+    assert(grants.status === 303, 'could not grant agreements to ' + email);
+  }
+  await makeRep('alex@example.com');
+  await makeRep('blair@example.com');
+
+  const repLogin = await fetch(base3 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'email=alex%40example.com&password=rep-password-1',
+    redirect: 'manual',
+  });
+  assert(repLogin.status === 303, 'rep login failed: ' + repLogin.status);
+  assert(repLogin.headers.get('location') === '/admin/deals', 'rep login did not land on the sales screen: ' + repLogin.headers.get('location'));
+  const repCookie = cookieFrom(repLogin);
+  const home = await fetch(base3 + '/admin', { headers: { cookie: repCookie }, redirect: 'manual' });
+  assert(home.status === 302 && home.headers.get('location') === '/admin/deals', 'rep /admin did not redirect to the sales screen');
+  const usersHop = await fetch(base3 + '/admin/users', { headers: { cookie: repCookie }, redirect: 'manual' });
+  assert(usersHop.status === 302 && usersHop.headers.get('location') === '/admin/deals', 'rep could still open Users');
+  const setupHop = await fetch(base3 + '/admin/setup', { headers: { cookie: repCookie }, redirect: 'manual' });
+  assert(setupHop.status === 302 && setupHop.headers.get('location') === '/admin/deals', 'rep could still open the setup guide');
+  const crmHop = await fetch(base3 + '/admin/crm', { headers: { cookie: repCookie }, redirect: 'manual' });
+  assert(crmHop.status === 302 && crmHop.headers.get('location') === '/admin/deals', 'rep could still open CRM');
+
+  const sales = await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } });
+  const salesHtml = await sales.text();
+  assert(sales.status === 200, 'rep sales screen failed: ' + sales.status);
+  assert(salesHtml.includes('<h1>Sales</h1>'), 'rep screen missing Sales heading');
+  assert(salesHtml.includes('Paid') && salesHtml.includes('Owed') && salesHtml.includes('Pending'), 'rep screen missing commission totals');
+  assert(salesHtml.includes('Send an agreement'), 'rep screen missing the send form');
+  assert(salesHtml.includes('name="customer_name"') && salesHtml.includes('name="customer_email"') && salesHtml.includes('name="plan_key"'), 'rep send form is missing required fields');
+  assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
+  assert(salesHtml.includes('Base Plan commission is $300'), 'rep screen missing the Base Plan commission');
+  assert(!salesHtml.includes('>Users<') && !salesHtml.includes('>Permissions<') && !salesHtml.includes('Setup guide') && !salesHtml.includes('>CRM<'), 'rep nav still shows owner sections');
+  assert(!salesHtml.includes('Agreement template') && !salesHtml.includes('Commission settings'), 'rep screen still shows owner agreement tools');
+  const salesBody = (salesHtml.match(/<div class="agr-rep">[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
+  assert(salesBody.includes('Sales') && !salesBody.includes('\u2014'), 'rep screen contains an em dash');
+
+  const send3 = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: repCookie },
+    body: 'customer_name=Casey+Ng&customer_email=casey%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(send3.status === 303, 'rep send failed: ' + send3.status);
+  assert(String(send3.headers.get('location') || '').startsWith('/admin/deals?'), 'rep send did not return to the sales screen: ' + send3.headers.get('location'));
+  const afterSend = await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } });
+  const afterHtml = await afterSend.text();
+  assert(afterHtml.includes('Casey Ng'), 'rep screen did not list the sent agreement');
+  assert(afterHtml.includes('Pending'), 'unpaid deal was not pending');
+  assert(afterHtml.includes('$300.00'), 'Base Plan commission amount missing');
+  const deal3 = db3.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('casey@example.com');
+  assert(deal3 && deal3.rep_email === 'alex@example.com' && deal3.commission_cents === 30000 && deal3.business_name === 'Casey Ng', 'rep deal was not stored with the Base Plan commission');
+
+  const token3 = String(emails3[emails3.length - 1].text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  assert(token3, 'rep signing email missing token');
+  const signed3 = await fetch(base3 + '/agreement/' + token3[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'consent=1&signer_name=Casey+Ng',
+    redirect: 'manual',
+  });
+  assert(signed3.status === 303, 'rep customer sign failed');
+  const paidPayload3 = JSON.stringify({
+    id: 'evt_paid_rep',
+    type: 'invoice.paid',
+    data: { object: { id: 'in_rep', object: 'invoice', metadata: { deal_id: String(deal3.id) }, subscription: 'sub_rep' } },
+  });
+  const paid3 = await fetch(base3 + '/api/stripe/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': await signStripe(env3.STRIPE_WEBHOOK_SECRET, paidPayload3) },
+    body: paidPayload3,
+  });
+  assert(paid3.status === 200, 'rep invoice.paid webhook failed');
+  const payableHtml = await (await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } })).text();
+  assert(payableHtml.includes('Payable'), 'commission did not become payable after money was received');
+  assert(payableHtml.includes('$300.00'), 'owed commission total missing after payment');
+
+  db3.prepare(`UPDATE agreement_commissions SET status = 'paid', paid_at = '2026-12-29' WHERE deal_id = ?`).run(deal3.id);
+  const paidHtml = await (await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } })).text();
+  assert(paidHtml.includes('Paid'), 'paid commission status missing');
+
+  const blairLogin = await fetch(base3 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'email=blair%40example.com&password=rep-password-1',
+    redirect: 'manual',
+  });
+  const blairCookie = cookieFrom(blairLogin);
+  const blairHtml = await (await fetch(base3 + '/admin/deals', { headers: { cookie: blairCookie } })).text();
+  assert(!blairHtml.includes('Casey Ng'), 'another rep could see a deal that is not theirs');
+  const blairSend = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: blairCookie },
+    body: 'customer_name=Drew+Poe&customer_email=drew%40example.com&plan_key=full',
+    redirect: 'manual',
+  });
+  assert(blairSend.status === 303, 'second rep send failed');
+
+  const ownerDeals = await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } });
+  const ownerHtml = await ownerDeals.text();
+  assert(ownerHtml.includes('Commission by rep'), 'owner deals view missing the all-reps commission summary');
+  assert(ownerHtml.includes('alex@example.com') && ownerHtml.includes('blair@example.com'), 'owner summary missing rep rows');
+  assert(ownerHtml.includes('>Users<') && ownerHtml.includes('Setup guide'), 'owner nav lost Users or Setup guide');
+  const ownerComm = await (await fetch(base3 + '/admin/commissions', { headers: { cookie: ownerCookie3 } })).text();
+  assert(ownerComm.includes('Commission by rep'), 'owner commissions view missing the all-reps summary');
+
+  server3.close();
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);

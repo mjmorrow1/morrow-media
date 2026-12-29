@@ -576,12 +576,16 @@ async function usersRemove(env, email) {
 function usersRejectOwnerChange() { return { ok: false, error: 'Only matt@sbridgemedia.com can manage users, and that access cannot be removed.' }; }
 
 function usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements) {
+  if (!isOwner && canAgreements) {
+    const on = path === '/admin' || path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements');
+    return `<a href="/admin/deals"${on ? ' class="on" aria-current="page"' : ''}>Sales</a>`;
+  }
   const items = [['CRM', '/admin/crm', 'crmapp'], ['Home', '/admin', 'subs'], ['Contacts', '/admin/contacts', 'contacts'], ['Calendar', '/admin/calendar', 'calendar'], ['Tickets', '/admin/tickets', 'tickets'], ['KPIs', '/admin/kpis', 'kpis'], ['Signings', '/admin/signings', 'signings']];
   if (canInvoices) items.push(['Jobs', '/admin/jobs', 'jobs'], ['Invoices', '/admin/invoices', 'invoices']);
   if (canAgreements) items.push(['Deals', '/admin/deals', 'deals']);
   if (isOwner) items.push(['Site AI', '/admin/ai', 'ai']);
   if (canPerms) items.push(['Users', '/admin/users', 'users'], ['Permissions', '/admin/permissions', 'perms']);
-  items.push(['Setup guide', '/admin/setup', 'setup']);
+  if (isOwner) items.push(['Setup guide', '/admin/setup', 'setup']);
   const on = path.startsWith('/admin/crm') ? 'crmapp' : path.startsWith('/admin/users') ? 'users' : path.startsWith('/admin/permissions') ? 'perms' : path.startsWith('/admin/ai') ? 'ai' : path.startsWith('/admin/contacts') ? 'contacts' : path.startsWith('/admin/calendar') ? 'calendar' : path.startsWith('/admin/tickets') ? 'tickets' : path.startsWith('/admin/kpis') ? 'kpis' : path.startsWith('/admin/signings') ? 'signings' : path.startsWith('/admin/jobs') ? 'jobs' : path.startsWith('/admin/invoices') ? 'invoices' : path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements') ? 'deals' : path.startsWith('/admin/setup') ? 'setup' : 'subs';
   return items.map(([l, h, k]) => `<a href="${h}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('');
 }
@@ -591,7 +595,13 @@ async function usersDecorateHtml(html, who, env, path) {
   const canPerms = isOwner || await usersHas(who, env, 'permissions');
   const canInvoices = isOwner || await usersHas(who, env, 'invoices');
   const canAgreements = isOwner || await usersHas(who, env, 'agreements');
-  return html.replace(/<nav aria-label="Admin">[\s\S]*?<\/nav>/, `<nav aria-label="Admin">${usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements)}</nav>`);
+  let out = html.replace(/<nav aria-label="Admin">[\s\S]*?<\/nav>/, `<nav aria-label="Admin">${usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements)}</nav>`);
+  if (!isOwner && canAgreements) {
+    out = out.replace('<a class="logo" href="/admin">', '<a class="logo" href="/admin/deals">');
+    out = out.replace('>Site ↗</a>', '>Site</a>');
+    out = out.replace('class=" agr-focus"', 'class=" agr-focus agr-rep-body"');
+  }
+  return out;
 }
 function usersOrigin(url) {
   const host = String(url && url.hostname || '').toLowerCase();
@@ -910,7 +920,12 @@ async function admin(req, env, url, p) {
   if (p === '/admin/login/mfa') return crmMfaChallenge(req, env);
   if (p === '/admin/login') {
     if (req.method === 'POST') return login(req, env);
-    return (await hasSession(req, env)) ? new Response(null, { status: 302, headers: { location: '/admin' } }) : loginPage();
+    {
+      const signedIn = await hasSession(req, env);
+      if (!signedIn) return loginPage();
+      const home = typeof agrLoginHome === 'function' ? await agrLoginHome(env, signedIn) : '/admin';
+      return new Response(null, { status: 302, headers: { location: home } });
+    }
   }
   if (p === '/admin/logout') {
     const headers = new Headers({ location: '/admin/login', 'cache-control': 'no-store' });
@@ -937,6 +952,17 @@ async function admin(req, env, url, p) {
   if (who.role !== 'owner' && !(await usersHas(who, env, 'dashboard'))) {
     if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
     return new Response(adminDoc('No access', usersBlockedHtml()), { status: 403, headers: adminHeaders() });
+  }
+  const salesRep = who.role !== 'owner' && await usersHas(who, env, 'agreements');
+  if (salesRep) {
+    const dealPath = p === '/admin/deals' || p.startsWith('/admin/deals/');
+    if (!dealPath) {
+      if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
+      }
+      return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+    }
   }
   const permScreen = p === '/admin/users' || p.startsWith('/admin/users/') || p === '/admin/permissions' || p.startsWith('/admin/permissions/');
   if (permScreen && !(await usersHas(who, env, 'permissions'))) {
@@ -8978,7 +9004,8 @@ async function crmLoginFinish(req, env, hit) {
     headers.append('set-cookie', crmMfaCookie(pending, 300));
     return new Response(null, { status: 303, headers });
   }
-  const headers = new Headers({ location: '/admin', 'cache-control': 'no-store' });
+  const home = typeof agrLoginHome === 'function' ? await agrLoginHome(env, hit) : '/admin';
+  const headers = new Headers({ location: home, 'cache-control': 'no-store' });
   headers.append('set-cookie', cookieSet(hit.session, SESSION_TTL));
   headers.append('set-cookie', crmMfaCookie('', 0));
   return new Response(null, { status: 303, headers });
@@ -9027,7 +9054,8 @@ async function crmMfaChallenge(req, env) {
     return crmMfaForm('That code was not valid.', pending.email);
   }
   try { await env.DB.prepare('DELETE FROM admin_login_fails WHERE ip = ? OR at < ?').bind(ip, Date.now() - 86400000).run(); } catch {}
-  const headers = new Headers({ location: '/admin', 'cache-control': 'no-store' });
+  const home = typeof agrLoginHome === 'function' ? await agrLoginHome(env, pending) : '/admin';
+  const headers = new Headers({ location: home, 'cache-control': 'no-store' });
   headers.append('set-cookie', cookieSet(pending.session, SESSION_TTL));
   headers.append('set-cookie', crmMfaCookie('', 0));
   return new Response(null, { status: 303, headers });

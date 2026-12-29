@@ -130,7 +130,13 @@ const AGR_CSS = `
 .agr-check span{text-transform:none;letter-spacing:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
 .agr-skip{position:absolute;left:-999px}
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
-@media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow:auto}}
+.agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.agr-rep h2{font:500 20px/1.25 var(--sans);letter-spacing:-.02em;margin:32px 0 12px}
+.agr-rep .agr-btn{border-radius:6px}
+.agr-rep-body .top nav a,.agr-rep-body .top a.l,.agr-rep-body .top button.l{border-radius:6px}
+.agr-totals td{font:500 28px/1.15 var(--sans);letter-spacing:-.03em}
+.agr-rep .agr-form{margin:0 0 8px}
+@media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow:auto}.agr-totals{display:table;overflow:visible}.agr-totals td{font-size:22px}.agr-rep .agr-deals,.agr-rep .agr-deals tbody,.agr-rep .agr-deals tr,.agr-rep .agr-deals td{display:block;width:100%}.agr-rep .agr-deals thead{display:none}.agr-rep .agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-rep .agr-deals td{border:0;padding:3px 0}.agr-rep .agr-deals td:before{content:attr(data-label);display:block;font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
 `;
 
 const AGR_JS = `
@@ -162,6 +168,32 @@ function agrEmailOk(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && 
 function agrIsOwner(who, env) { return !!(who && who.role === 'owner' && usersIsOwnerAccount(env, who.email)); }
 async function agrCanUse(who, env) { return agrIsOwner(who, env) || await usersHas(who, env, 'agreements'); }
 function agrOwnerEmail(env) { return String(env.ADMIN_EMAIL || AGR_OWNER).trim().toLowerCase() || AGR_OWNER; }
+async function agrLoginHome(env, hit) {
+  if (!hit || hit.role === 'owner') return '/admin';
+  const who = { role: hit.role || 'user', email: hit.email };
+  if (await usersHas(who, env, 'agreements')) return '/admin/deals';
+  return '/admin';
+}
+function agrSigningLabel(deal) {
+  if (!deal) return '';
+  if (deal.status === 'void') return deal.signed_at ? 'Signed, then voided' : 'Void';
+  if (deal.signed_at || deal.status === 'signed' || deal.status === 'paid' || deal.status === 'active' || deal.status === 'past_due') return 'Signed';
+  if (deal.status === 'viewed') return 'Viewed';
+  return 'Sent';
+}
+function agrPaymentLabel(deal) {
+  if (!deal) return '';
+  if (deal.status === 'void') return 'Void';
+  if (deal.status === 'past_due') return 'Past due';
+  if (deal.paid_at || deal.status === 'paid' || deal.status === 'active') return 'Paid';
+  return 'Unpaid';
+}
+function agrCommissionLabel(deal, comm) {
+  if (!deal || deal.status === 'void') return 'Void';
+  if (comm && comm.status === 'paid') return 'Paid';
+  if (comm && comm.status === 'owed') return 'Payable';
+  return 'Pending';
+}
 
 async function agrSha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
@@ -543,6 +575,89 @@ function agrStatusTabs(base, current) {
   return `<div class="tabs" role="navigation" aria-label="Deal status">${items.map(([k, l]) => `<a href="${base}${k ? '?status=' + k : ''}"${(current || '') === k ? ' class="on" aria-current="page"' : ''}>${agrEsc(l)}</a>`).join('')}</div>`;
 }
 
+async function agrCommissionMap(env, who) {
+  await agrEnsure(env);
+  let sql = 'SELECT * FROM agreement_commissions';
+  const args = [];
+  if (!agrIsOwner(who, env)) { sql += ' WHERE rep_email = ?'; args.push(String(who.email || '').toLowerCase()); }
+  const rows = (await env.DB.prepare(sql).bind(...args).all()).results || [];
+  const map = new Map();
+  for (const row of rows) map.set(row.deal_id, row);
+  return map;
+}
+
+function agrCommissionTotals(deals, commByDeal) {
+  let paid = 0, owed = 0, pending = 0;
+  for (const deal of deals || []) {
+    if (deal.status === 'void') continue;
+    const comm = commByDeal.get(deal.id);
+    const amount = comm ? Number(comm.amount_cents || 0) : Number(deal.commission_cents || 0);
+    if (comm && comm.status === 'paid') paid += amount;
+    else if (comm && comm.status === 'owed') owed += amount;
+    else pending += amount;
+  }
+  return { paid, owed, pending };
+}
+
+function agrTotalsTable(totals) {
+  return `<table class="agr-table agr-totals"><thead><tr><th>Paid</th><th>Owed</th><th>Pending</th></tr></thead><tbody><tr><td>${agrEsc(agrMoney(totals.paid))}</td><td>${agrEsc(agrMoney(totals.owed))}</td><td>${agrEsc(agrMoney(totals.pending))}</td></tr></tbody></table>`;
+}
+
+function agrRepDealTable(deals, commByDeal) {
+  if (!deals.length) return `<p class="empty">No agreements sent yet.</p>`;
+  return `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Signing</th><th>Payment</th><th>Commission</th><th>Commission status</th></tr></thead><tbody>${deals.map((d) => {
+    const comm = commByDeal.get(d.id);
+    const amount = comm ? comm.amount_cents : d.commission_cents;
+    return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.customer_email)}</td><td data-label="Plan">${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td data-label="Signing">${agrEsc(agrSigningLabel(d))}</td><td data-label="Payment">${agrEsc(agrPaymentLabel(d))}</td><td data-label="Commission">${agrEsc(agrMoney(amount))}</td><td data-label="Commission status">${agrEsc(agrCommissionLabel(d, comm))}</td></tr>`;
+  }).join('')}</tbody></table>`;
+}
+
+async function agrOwnerRepSummaryHtml(env) {
+  const deals = (await env.DB.prepare('SELECT * FROM agreement_deals').all()).results || [];
+  const comms = (await env.DB.prepare('SELECT * FROM agreement_commissions').all()).results || [];
+  const byDeal = new Map();
+  for (const row of comms) byDeal.set(row.deal_id, row);
+  const reps = new Map();
+  for (const deal of deals) {
+    const email = String(deal.rep_email || '').toLowerCase();
+    if (!reps.has(email)) reps.set(email, { email, deals: 0, pending: 0, owed: 0, paid: 0 });
+    const row = reps.get(email);
+    row.deals += 1;
+    if (deal.status === 'void') continue;
+    const comm = byDeal.get(deal.id);
+    const amount = comm ? Number(comm.amount_cents || 0) : Number(deal.commission_cents || 0);
+    if (comm && comm.status === 'paid') row.paid += amount;
+    else if (comm && comm.status === 'owed') row.owed += amount;
+    else row.pending += amount;
+  }
+  const list = [...reps.values()].sort((a, b) => a.email.localeCompare(b.email));
+  if (!list.length) return `<h2>Commission by rep</h2><p class="empty">No rep commissions yet.</p>`;
+  return `<h2>Commission by rep</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Rep</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
+}
+
+async function agrRepHome(env, who, msg) {
+  const deals = await agrListDeals(env, who, '');
+  const commByDeal = await agrCommissionMap(env, who);
+  const totals = agrCommissionTotals(deals, commByDeal);
+  const full = await agrPlan(env, 'full');
+  const fullNote = full && full.commission_cents > 0 ? 'Full Business Suite commission is ' + agrMoney(full.commission_cents) + '.' : 'Full Business Suite commission uses the amount set by the owner.';
+  const body = `<div class="agr-rep"><h1>Sales</h1>
+    <p class="agr-lead">Commission is paid when the money is received. Base Plan commission is $300. ${agrEsc(fullNote)} All sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
+    ${agrTotalsTable(totals)}
+    <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
+    <h2>Send an agreement</h2>
+    <form class="agr-form" method="post" action="/admin/deals/new">
+      <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name" required></label>
+      <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email" required></label>
+      <label class="wide"><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
+      <label class="wide"><span>Plan</span><select name="plan_key" required><option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option></select></label>
+      <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
+    </form>
+    <h2>Your agreements</h2>
+    ${agrRepDealTable(deals, commByDeal)}</div>`;
+  return agrAdminShell('Sales', 'deals', body, msg);
+}
+
 async function agreementsAdmin(req, env, url, p, who) {
   await agrEnsure(env);
   if (!(await agrCanUse(who, env))) {
@@ -552,16 +667,19 @@ async function agreementsAdmin(req, env, url, p, who) {
   const msg = url.searchParams.get('msg') || '';
 
   if (p === '/admin/deals' && req.method === 'GET') {
+    if (!owner) return agrRepHome(env, who, msg);
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
-    const body = `<h1>Deals</h1><p class="agr-lead">${owner ? 'Owner view of every website plan deal.' : 'Your website plan deals.'} Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
-      <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a>${owner ? '<a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a>' : ''}</div>
+    const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
+      <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
+      ${await agrOwnerRepSummaryHtml(env)}
       ${agrStatusTabs('/admin/deals', status)}${table}`;
     return agrAdminShell('Deals', 'deals', body, msg);
   }
 
   if (p === '/admin/deals/new' && req.method === 'GET') {
+    if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     const contacts = (await env.DB.prepare('SELECT id, name, company, email FROM contacts ORDER BY name COLLATE NOCASE LIMIT 300').all()).results || [];
     const opts = contacts.map((c) => `<option value="${c.id}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
     const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. The customer receives a signing link by email. The link expires and cannot be guessed.</p>
@@ -584,11 +702,11 @@ async function agreementsAdmin(req, env, url, p, who) {
     let email = String(b.customer_email || '').trim().toLowerCase().slice(0, 200);
     if (contactId) {
       const c = await env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(contactId).first();
-      if (!c) return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('That customer was not found.') } });
+      if (!c) return new Response(null, { status: 303, headers: { location: (owner ? '/admin/deals/new' : '/admin/deals') + '?msg=' + encodeURIComponent('That customer was not found.') } });
       if (!owner) {
         const ownerEmail = String(c.owner_email || '').toLowerCase();
         if (ownerEmail && ownerEmail !== String(who.email || '').toLowerCase()) {
-          return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('You can use only customers assigned to you.') } });
+          return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent('You can use only customers assigned to you.') } });
         }
       }
       name = name || c.name || '';
@@ -596,8 +714,10 @@ async function agreementsAdmin(req, env, url, p, who) {
       email = email || String(c.email || '').toLowerCase();
     }
     const plan = await agrPlan(env, String(b.plan_key || ''));
+    if (!business) business = name;
+    const sendBack = owner ? '/admin/deals/new' : '/admin/deals';
     if (!plan || !name || !business || !agrEmailOk(email)) {
-      return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('Enter the customer name, business, a valid email, and a plan.') } });
+      return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the customer name, a valid email, and a plan.') } });
     }
     if (!contactId) {
       const now = agrNow();
@@ -619,7 +739,8 @@ async function agreementsAdmin(req, env, url, p, who) {
     const link = origin + '/agreement/' + token;
     const mail = await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
     const note = mail.ok ? 'Agreement sent.' : 'The deal was saved, but the email did not send: ' + mail.error;
-    return new Response(null, { status: 303, headers: { location: '/admin/deals/' + dealId + '?msg=' + encodeURIComponent(note) } });
+    const next = owner ? '/admin/deals/' + dealId : '/admin/deals';
+    return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
   }
 
   const detail = p.match(/^\/admin\/deals\/(\d+)$/);
@@ -638,7 +759,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     const body = `<h1>${agrEsc(deal.customer_name)}</h1>
       <p class="agr-lead">${agrEsc(deal.business_name)}, ${agrEsc(deal.customer_email)}, ${agrEsc((AGR_PLANS[deal.plan_key] || {}).name || deal.plan_key)}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
       <div class="agr-actions">
-        <a class="agr-btn sec" href="/admin/deals">All deals</a>
+        <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
         ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
       </div>
       <dl>
@@ -680,15 +801,14 @@ async function agreementsAdmin(req, env, url, p, who) {
   }
 
   if (p === '/admin/commissions' && req.method === 'GET') {
+    if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     let sql = 'SELECT c.*, d.customer_name, d.business_name, d.plan_key FROM agreement_commissions c JOIN agreement_deals d ON d.id = c.deal_id';
-    const args = [];
-    if (!owner) { sql += ' WHERE c.rep_email = ?'; args.push(String(who.email || '').toLowerCase()); }
     sql += ' ORDER BY c.id DESC LIMIT 300';
-    const rows = (await env.DB.prepare(sql).bind(...args).all()).results || [];
+    const rows = (await env.DB.prepare(sql).all()).results || [];
     const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Rep</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
-    const pay = owner ? `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>` : '';
-    const body = `<h1>Commissions</h1><p class="agr-lead">${owner ? 'Owner view of commissions owed.' : 'Your commissions.'} Amount still owed: ${agrEsc(agrMoney(owed))}.</p>${table}${pay}`;
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Rep</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
+    const pay = `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>`;
+    const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}${table}${pay}`;
     return agrAdminShell('Commissions', 'deals', body, msg);
   }
 
