@@ -25,6 +25,12 @@ Optional Google Calendar sync. Absence means sync is not configured:
 - `GOOGLE_REFRESH_TOKEN`
 - `GOOGLE_CALENDAR_ID`
 
+Required for website plan Checkout and the Stripe webhook. Use test-mode values until the owner approves live charging:
+
+- `STRIPE_SECRET_KEY`
+- `STRIPE_PUBLISHABLE_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+
 Optional Authentisign API. The live webhook is still a stub until these are implemented and set:
 
 - `LW_USER_ID`

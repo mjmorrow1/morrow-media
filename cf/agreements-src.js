@@ -1,0 +1,820 @@
+// Website plan agreements, public e-sign, Stripe Checkout, and AE commissions.
+// Inlined into the Worker after the recovered live source. Access checks run on every query
+// because D1 cannot enforce Postgres row-level security.
+const AGR_FROM = 'noreply@notify.sbridgemedia.com';
+const AGR_FROM_NAME = 'SouthBridge Media Website';
+const AGR_OWNER = 'matt@sbridgemedia.com';
+const AGR_STATUSES = ['sent', 'viewed', 'signed', 'paid', 'active', 'past_due', 'void'];
+const AGR_STATUS_LABEL = { sent: 'Sent', viewed: 'Viewed', signed: 'Signed', paid: 'Paid', active: 'Active', past_due: 'Past due', void: 'Void' };
+const AGR_PLANS = {
+  base: {
+    key: 'base',
+    name: 'Base Plan',
+    setup_cents: 39900,
+    monthly_cents: 9900,
+    commission_cents: 30000,
+    includes: 'A custom website and hosting, 1 business email account, Google Business Profile setup, and a lite dashboard for change requests.',
+    lookup_setup: 'sbm_base_setup',
+    lookup_monthly: 'sbm_base_monthly',
+  },
+  full: {
+    key: 'full',
+    name: 'Full Business Suite',
+    setup_cents: 79900,
+    monthly_cents: 29900,
+    commission_cents: 0,
+    includes: 'Everything in the Base Plan, up to 5 business email accounts at $15 per month for each extra seat, a full backend admin screen with data and analytics, and Google Business Profile setup plus ongoing management.',
+    lookup_setup: 'sbm_full_setup',
+    lookup_monthly: 'sbm_full_monthly',
+  },
+};
+const AGR_CONSENT = 'I agree to do business electronically with SouthBridge Media. I consent under the federal ESIGN Act and the Florida Uniform Electronic Transactions Act (UETA) to receive this agreement and related records electronically, and I understand that typing my full legal name is my electronic signature.';
+const AGR_TEMPLATE_TITLE = 'DRAFT website services agreement, pending legal review';
+const AGR_TEMPLATE_BODY = `DRAFT. Pending legal review. This placeholder is not legal advice and is not a final contract.
+
+SouthBridge Media website services agreement
+
+Date: {{date}}
+
+This agreement is between SouthBridge Media, St. Petersburg, Florida, and {{customer_name}} of {{business_name}} (the customer).
+
+1. Plan
+The customer selects the {{plan_name}}.
+
+2. Fees
+Setup fee: {{setup_price}}, due when this agreement is signed.
+Monthly fee: {{monthly_price}}, billed each month after the setup fee.
+
+3. Included services
+{{includes}}
+
+4. Payment
+The customer pays through Stripe Checkout. Card details are entered on Stripe pages. SouthBridge Media does not collect card numbers on this website.
+
+5. Commission
+The account executive commission is paid when SouthBridge Media receives the customer payment.
+
+6. Final sale
+All sales are final.
+
+7. Electronic signature
+The customer may sign electronically. The signed copy, the signature record, and the SHA-256 hash of the frozen agreement are kept with the deal.
+
+Customer name: {{customer_name}}
+Business: {{business_name}}
+Plan: {{plan_name}}
+Setup: {{setup_price}}
+Monthly: {{monthly_price}}
+Date: {{date}}
+`;
+
+const AGR_CSS = `
+.agr-focus a:focus-visible,.agr-focus button:focus-visible,.agr-focus input:focus-visible,.agr-focus select:focus-visible,.agr-focus textarea:focus-visible,.agr-focus canvas:focus-visible,.agr-focus summary:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
+.agr-lead{max-width:46rem;color:var(--muted);margin:0 0 20px}
+.agr-table{width:100%;border-collapse:collapse;background:#fff}
+.agr-table th,.agr-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.agr-table th{font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.agr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font:500 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.agr-actions a.sec,.agr-btn.sec{background:#fff;color:var(--ink)}
+.agr-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;max-width:720px}
+.agr-form .wide{grid-column:1/-1}
+.agr-form textarea, .agr-form select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--stone);border-radius:10px;background:var(--paper)}
+.agr-note{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.agr-tl{list-style:none;margin:0;padding:0}
+.agr-tl li{padding:10px 0;border-top:1px solid var(--line)}
+.agr-tl time{display:block;color:var(--muted);font-size:13px}
+.agr-doc{white-space:pre-wrap;background:#fff;border:1px solid var(--line);padding:18px;margin:0 0 18px}
+.agr-sign{max-width:760px;margin:0 auto;padding:28px var(--gut) 64px}
+.agr-sign h1{margin-bottom:12px}
+.agr-pad{width:100%;height:160px;border:1px solid var(--stone);background:#fff;touch-action:none;display:block}
+.agr-check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0}
+.agr-check input{width:auto;margin-top:4px}
+.agr-check span{text-transform:none;letter-spacing:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
+.agr-skip{position:absolute;left:-999px}
+.agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
+@media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow:auto}}
+`;
+
+const AGR_JS = `
+(function(){
+  var pad = document.getElementById('agr-pad');
+  if (!pad) return;
+  var ctx = pad.getContext('2d');
+  var drawing = false;
+  function pos(e){
+    var r = pad.getBoundingClientRect();
+    var src = e.touches && e.touches[0] ? e.touches[0] : e;
+    return { x: (src.clientX - r.left) * (pad.width / r.width), y: (src.clientY - r.top) * (pad.height / r.height) };
+  }
+  function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
+  function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
+  function end(){ drawing = false; var hidden = document.getElementById('agr-signature'); if (hidden) hidden.value = pad.toDataURL('image/png'); }
+  ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+  pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
+  var clear = document.getElementById('agr-clear');
+  if (clear) clear.addEventListener('click', function(){ ctx.clearRect(0,0,pad.width,pad.height); var hidden = document.getElementById('agr-signature'); if (hidden) hidden.value = ''; });
+})();
+`;
+
+function agrNow() { return new Date().toISOString(); }
+function agrMoney(cents) { return '$' + (Number(cents || 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function agrEsc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function agrEmailOk(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 200; }
+function agrIsOwner(who, env) { return !!(who && who.role === 'owner' && usersIsOwnerAccount(env, who.email)); }
+async function agrCanUse(who, env) { return agrIsOwner(who, env) || await usersHas(who, env, 'agreements'); }
+function agrOwnerEmail(env) { return String(env.ADMIN_EMAIL || AGR_OWNER).trim().toLowerCase() || AGR_OWNER; }
+
+async function agrSha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function agrToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function agrPublicId() {
+  return 'd' + agrToken().slice(0, 16);
+}
+
+async function agrEnsure(env) {
+  const sql = [
+    `CREATE TABLE IF NOT EXISTS agreement_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, body TEXT NOT NULL, updated_by TEXT, updated_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_deals (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE, contact_id INTEGER, customer_name TEXT NOT NULL, business_name TEXT NOT NULL, customer_email TEXT NOT NULL, plan_key TEXT NOT NULL, setup_cents INTEGER NOT NULL, monthly_cents INTEGER NOT NULL, commission_cents INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'sent', rep_email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, rendered_html TEXT, rendered_sha256 TEXT, signer_name TEXT, signer_email TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, pdf_key TEXT, stripe_customer_id TEXT, stripe_checkout_session_id TEXT, stripe_subscription_id TEXT, stripe_invoice_id TEXT, void_reason TEXT, voided_at TEXT, voided_by TEXT, sent_at TEXT, viewed_at TEXT, paid_at TEXT, created_at TEXT, updated_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_events (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT, actor TEXT, at TEXT NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS agreement_commissions (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL UNIQUE, rep_email TEXT NOT NULL, amount_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'owed', owed_at TEXT NOT NULL, paid_at TEXT, paid_note TEXT, paid_by TEXT, stripe_invoice_id TEXT, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_files (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body BLOB NOT NULL, created_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, bucket TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS agreement_stripe_events (id TEXT PRIMARY KEY, type TEXT, at TEXT)`,
+  ];
+  for (const s of sql) await env.DB.prepare(s).run();
+  await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '0', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
+  const tpl = await env.DB.prepare(`SELECT id FROM agreement_templates WHERE slug = 'website-plan'`).first();
+  if (!tpl) {
+    await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('website-plan', ?, ?, 'system', ?)`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
+  }
+  try {
+    await env.DB.prepare(`INSERT OR IGNORE INTO admin_permissions (key, label, sort) VALUES ('agreements', 'Send website plan agreements', 4)`).run();
+  } catch (_) { /* permissions table is created by usersEnsure */ }
+  try {
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS contacts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      company TEXT, email TEXT, phone TEXT, social TEXT,
+      type TEXT DEFAULT 'other', stage TEXT DEFAULT 'lead', tags TEXT, source TEXT, notes TEXT,
+      src_table TEXT, src_id INTEGER,
+      created_at TEXT, updated_at TEXT
+    )`).run();
+  } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE contacts ADD COLUMN owner_email TEXT').run(); } catch (_) {}
+}
+
+async function agrSetting(env, key, fallback) {
+  const row = await env.DB.prepare('SELECT value FROM agreement_settings WHERE key = ?').bind(key).first();
+  return row && row.value != null ? String(row.value) : fallback;
+}
+async function agrPlan(env, key) {
+  const plan = AGR_PLANS[key];
+  if (!plan) return null;
+  if (key === 'full') {
+    const n = Number(await agrSetting(env, 'full_commission_cents', '0'));
+    return { ...plan, commission_cents: Number.isFinite(n) && n > 0 ? Math.round(n) : 0 };
+  }
+  const n = Number(await agrSetting(env, 'base_commission_cents', '30000'));
+  return { ...plan, commission_cents: Number.isFinite(n) && n >= 0 ? Math.round(n) : 30000 };
+}
+
+async function agrRateLimit(env, bucket, ip, max, windowMs) {
+  const now = Date.now();
+  await env.DB.prepare('DELETE FROM agreement_rate_limits WHERE at < ?').bind(now - windowMs).run();
+  const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM agreement_rate_limits WHERE bucket = ? AND ip = ? AND at >= ?').bind(bucket, ip, now - windowMs).first();
+  if (Number(row && row.n || 0) >= max) return false;
+  await env.DB.prepare('INSERT INTO agreement_rate_limits (bucket, ip, at) VALUES (?, ?, ?)').bind(bucket, ip, now).run();
+  return true;
+}
+function agrIp(req) { return String(req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim().slice(0, 80); }
+
+async function agrEvent(env, dealId, kind, detail, actor) {
+  await env.DB.prepare('INSERT INTO agreement_events (deal_id, kind, detail, actor, at) VALUES (?, ?, ?, ?, ?)').bind(dealId, kind, detail || '', actor || '', agrNow()).run();
+}
+
+function agrCanSeeDeal(who, env, deal) {
+  if (!deal) return false;
+  if (agrIsOwner(who, env)) return true;
+  return !!(who && String(who.email || '').toLowerCase() === String(deal.rep_email || '').toLowerCase());
+}
+
+async function agrDealById(env, id) {
+  return env.DB.prepare('SELECT * FROM agreement_deals WHERE id = ?').bind(id).first();
+}
+async function agrDealByTokenHash(env, hash) {
+  return env.DB.prepare('SELECT * FROM agreement_deals WHERE token_hash = ?').bind(hash).first();
+}
+
+function agrFill(template, deal, plan) {
+  const date = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'long', day: 'numeric' });
+  const map = {
+    customer_name: deal.customer_name,
+    business_name: deal.business_name,
+    plan_name: plan.name,
+    setup_price: agrMoney(deal.setup_cents),
+    monthly_price: agrMoney(deal.monthly_cents) + ' per month',
+    date,
+    includes: plan.includes,
+  };
+  return String(template || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => (map[k] != null ? String(map[k]) : ''));
+}
+
+async function agrTemplate(env) {
+  await agrEnsure(env);
+  return env.DB.prepare(`SELECT * FROM agreement_templates WHERE slug = 'website-plan'`).first();
+}
+
+async function agrStoreFile(env, key, bytes, contentType) {
+  if (env.AGREEMENTS && typeof env.AGREEMENTS.put === 'function') {
+    await env.AGREEMENTS.put(key, bytes, { httpMetadata: { contentType } });
+    return key;
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO agreement_files (key, content_type, body, created_at) VALUES (?, ?, ?, ?)').bind(key, contentType, bytes, agrNow()).run();
+  return key;
+}
+async function agrLoadFile(env, key) {
+  if (env.AGREEMENTS && typeof env.AGREEMENTS.get === 'function') {
+    const obj = await env.AGREEMENTS.get(key);
+    if (obj) return { body: await obj.arrayBuffer(), contentType: (obj.httpMetadata && obj.httpMetadata.contentType) || 'application/pdf' };
+  }
+  const row = await env.DB.prepare('SELECT content_type, body FROM agreement_files WHERE key = ?').bind(key).first();
+  if (!row) return null;
+  return { body: row.body, contentType: row.content_type };
+}
+
+function agrPdfEscape(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+}
+function agrWrap(text, width) {
+  const lines = [];
+  for (const raw of String(text || '').split(/\n/)) {
+    const words = raw.split(/\s+/);
+    let line = '';
+    for (const w of words) {
+      const next = line ? line + ' ' + w : w;
+      if (next.length > width) { if (line) lines.push(line); line = w; }
+      else line = next;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+function agrBuildPdf(deal, plan) {
+  const agreementLines = agrWrap(deal.rendered_html || '', 88);
+  const cert = [
+    'Certificate of completion',
+    'SouthBridge Media',
+    'Deal: ' + deal.public_id,
+    'Signer name: ' + (deal.signer_name || ''),
+    'Signer email: ' + (deal.signer_email || ''),
+    'Signed at (UTC): ' + (deal.signed_at || ''),
+    'IP address: ' + (deal.signer_ip || ''),
+    'User agent: ' + (deal.signer_ua || ''),
+    'Consent: ' + (deal.consent_text || ''),
+    'Consent recorded at (UTC): ' + (deal.consent_at || ''),
+    'SHA-256 of frozen agreement: ' + (deal.rendered_sha256 || ''),
+    'Plan: ' + plan.name,
+    'All sales are final. Commission is paid when the money is received.',
+  ];
+  const pages = [];
+  const chunk = 46;
+  for (let i = 0; i < agreementLines.length; i += chunk) pages.push(agreementLines.slice(i, i + chunk));
+  pages.push(cert);
+  const objs = [];
+  const add = (s) => { objs.push(s); return objs.length; };
+  const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const pageIds = [];
+  for (const lines of pages) {
+    let y = 740;
+    let stream = 'BT /F1 11 Tf 50 ' + y + ' Td 14 TL\n';
+    for (const line of lines) {
+      stream += '(' + agrPdfEscape(line).slice(0, 110) + ') \'\n';
+    }
+    stream += 'ET';
+    const contentId = add('<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+    const pageId = add('<< /Type /Page /Parent PAGES /MediaBox [0 0 612 792] /Contents ' + contentId + ' 0 R /Resources << /Font << /F1 ' + fontId + ' 0 R >> >> >>');
+    pageIds.push(pageId);
+  }
+  const kids = pageIds.map((id) => id + ' 0 R').join(' ');
+  const pagesId = add('<< /Type /Pages /Kids [' + kids + '] /Count ' + pageIds.length + ' >>');
+  for (let i = 0; i < objs.length; i++) objs[i] = objs[i].replace('/Parent PAGES', '/Parent ' + pagesId + ' 0 R');
+  const catalogId = add('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let i = 0; i < objs.length; i++) {
+    offsets.push(pdf.length);
+    pdf += (i + 1) + ' 0 obj\n' + objs[i] + '\nendobj\n';
+  }
+  const xref = pdf.length;
+  pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+  for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  pdf += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return new TextEncoder().encode(pdf);
+}
+
+function agrB64(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let s = '';
+  for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+  return btoa(s);
+}
+
+async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
+  if (!env.EMAIL || typeof env.EMAIL.send !== 'function') return { ok: false, error: 'Email binding is not available.' };
+  const msg = {
+    from: { email: AGR_FROM, name: AGR_FROM_NAME },
+    to,
+    subject,
+    text,
+  };
+  if (pdfBytes) {
+    msg.attachments = [{ filename: filename || 'agreement.pdf', content: agrB64(pdfBytes), type: 'application/pdf', disposition: 'attachment' }];
+  }
+  try {
+    const result = await env.EMAIL.send(msg);
+    return { ok: true, id: result && result.messageId };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err).slice(0, 400) };
+  }
+}
+
+function agrStripeReady(env) {
+  return !!(String(env.STRIPE_SECRET_KEY || '').trim() && String(env.STRIPE_WEBHOOK_SECRET || '').trim());
+}
+async function agrStripe(env, method, path, params) {
+  const key = String(env.STRIPE_SECRET_KEY || '').trim();
+  if (!key) return { ok: false, error: 'Stripe is not connected' };
+  const headers = { authorization: 'Bearer ' + key };
+  let url = 'https://api.stripe.com/v1' + path;
+  let body;
+  if (method === 'GET' && params) url += '?' + new URLSearchParams(params).toString();
+  if (method !== 'GET' && params) {
+    headers['content-type'] = 'application/x-www-form-urlencoded';
+    body = new URLSearchParams(params).toString();
+  }
+  const fetchFn = typeof env.STRIPE_FETCH === 'function' ? env.STRIPE_FETCH : fetch;
+  const res = await fetchFn(url, { method, headers, body });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: (json.error && json.error.message) || 'Stripe request failed', json };
+  return { ok: true, json };
+}
+
+async function agrEnsurePrice(env, lookup, name, cents, recurring) {
+  const found = await agrStripe(env, 'GET', '/prices', { 'lookup_keys[]': lookup, limit: '1' });
+  if (found.ok && found.json.data && found.json.data[0]) return found.json.data[0].id;
+  const product = await agrStripe(env, 'POST', '/products', { name, 'metadata[sbm_lookup]': lookup });
+  if (!product.ok) throw new Error(product.error);
+  const priceBody = { product: product.json.id, currency: 'usd', unit_amount: String(cents), lookup_key: lookup, 'metadata[sbm_lookup]': lookup };
+  if (recurring) priceBody['recurring[interval]'] = 'month';
+  const price = await agrStripe(env, 'POST', '/prices', priceBody);
+  if (!price.ok) throw new Error(price.error);
+  return price.json.id;
+}
+
+async function agrCreateCheckout(env, deal, origin) {
+  const plan = await agrPlan(env, deal.plan_key);
+  const monthlyId = await agrEnsurePrice(env, plan.lookup_monthly, plan.name + ' monthly', deal.monthly_cents, true);
+  const setupId = await agrEnsurePrice(env, plan.lookup_setup, plan.name + ' setup', deal.setup_cents, false);
+  const session = await agrStripe(env, 'POST', '/checkout/sessions', {
+    mode: 'subscription',
+    success_url: origin + '/agreement/' + deal._token + '/paid',
+    cancel_url: origin + '/agreement/' + deal._token + '/pay',
+    customer_email: deal.customer_email,
+    client_reference_id: String(deal.id),
+    'metadata[deal_id]': String(deal.id),
+    'metadata[kind]': 'website_plan',
+    'subscription_data[metadata][deal_id]': String(deal.id),
+    'line_items[0][price]': monthlyId,
+    'line_items[0][quantity]': '1',
+    'line_items[1][price]': setupId,
+    'line_items[1][quantity]': '1',
+  });
+  if (!session.ok) throw new Error(session.error);
+  await env.DB.prepare('UPDATE agreement_deals SET stripe_checkout_session_id = ?, stripe_customer_id = ?, updated_at = ? WHERE id = ?')
+    .bind(session.json.id, session.json.customer || null, agrNow(), deal.id).run();
+  return session.json.url;
+}
+
+async function agrCreateCommission(env, deal, invoiceId) {
+  const existing = await env.DB.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').bind(deal.id).first();
+  if (existing) return existing;
+  const amount = Number(deal.commission_cents || 0);
+  const now = agrNow();
+  await env.DB.prepare('INSERT INTO agreement_commissions (deal_id, rep_email, amount_cents, status, owed_at, stripe_invoice_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(deal.id, deal.rep_email, amount, 'owed', now, invoiceId || null, now).run();
+  await agrEvent(env, deal.id, 'commission', 'Commission ledger entry created for ' + agrMoney(amount) + '.', 'stripe');
+  return env.DB.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').bind(deal.id).first();
+}
+
+async function agrFindDealForStripe(env, obj) {
+  const dealId = Number((obj.metadata && obj.metadata.deal_id) || obj.client_reference_id || 0);
+  if (dealId) {
+    const d = await agrDealById(env, dealId);
+    if (d) return d;
+  }
+  if (obj.id && String(obj.object) === 'checkout.session') {
+    return env.DB.prepare('SELECT * FROM agreement_deals WHERE stripe_checkout_session_id = ?').bind(obj.id).first();
+  }
+  const sub = typeof obj.subscription === 'string' ? obj.subscription : (obj.subscription && obj.subscription.id) || (obj.id && obj.object === 'subscription' ? obj.id : '');
+  if (sub) return env.DB.prepare('SELECT * FROM agreement_deals WHERE stripe_subscription_id = ?').bind(sub).first();
+  return null;
+}
+
+async function agreementsStripeEvent(env, event) {
+  await agrEnsure(env);
+  const type = event && event.type;
+  const obj = event && event.data && event.data.object || {};
+  if (event && event.id) {
+    const seen = await env.DB.prepare('SELECT id FROM agreement_stripe_events WHERE id = ?').bind(event.id).first();
+    if (seen) return { handled: true, duplicate: true };
+  }
+  let deal = null;
+  if (type === 'checkout.session.completed') deal = await agrFindDealForStripe(env, obj);
+  else if (type === 'invoice.paid' || type === 'invoice.payment_failed') deal = await agrFindDealForStripe(env, obj);
+  if (!deal) return { handled: false };
+  if (deal.status === 'void') return { handled: true };
+  const now = agrNow();
+  if (type === 'checkout.session.completed') {
+    const sub = typeof obj.subscription === 'string' ? obj.subscription : '';
+    await env.DB.prepare('UPDATE agreement_deals SET status = CASE WHEN status IN (\'paid\', \'active\') THEN status ELSE \'paid\' END, stripe_subscription_id = COALESCE(?, stripe_subscription_id), stripe_customer_id = COALESCE(?, stripe_customer_id), paid_at = COALESCE(paid_at, ?), updated_at = ? WHERE id = ?')
+      .bind(sub || null, obj.customer || null, now, now, deal.id).run();
+    await agrEvent(env, deal.id, 'checkout', 'Stripe Checkout completed.', 'stripe');
+  } else if (type === 'invoice.paid') {
+    const first = !deal.paid_at;
+    await env.DB.prepare('UPDATE agreement_deals SET status = \'active\', stripe_invoice_id = ?, stripe_subscription_id = COALESCE(?, stripe_subscription_id), paid_at = COALESCE(paid_at, ?), updated_at = ? WHERE id = ?')
+      .bind(obj.id || null, typeof obj.subscription === 'string' ? obj.subscription : null, now, now, deal.id).run();
+    await agrEvent(env, deal.id, 'invoice_paid', 'Invoice paid.', 'stripe');
+    if (first || !(await env.DB.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').bind(deal.id).first())) {
+      const fresh = await agrDealById(env, deal.id);
+      await agrCreateCommission(env, fresh, obj.id || null);
+    }
+  } else if (type === 'invoice.payment_failed') {
+    await env.DB.prepare('UPDATE agreement_deals SET status = \'past_due\', updated_at = ? WHERE id = ? AND status != \'void\'').bind(now, deal.id).run();
+    await agrEvent(env, deal.id, 'past_due', 'Invoice payment failed.', 'stripe');
+  }
+  if (event && event.id) await env.DB.prepare('INSERT OR IGNORE INTO agreement_stripe_events (id, type, at) VALUES (?, ?, ?)').bind(event.id, type || '', now).run();
+  return { handled: true };
+}
+
+function agrPublicHeaders(nonce) {
+  return {
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-robots-tag': 'noindex, nofollow',
+    'x-frame-options': 'DENY',
+    'referrer-policy': 'same-origin',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src 'self' data:; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; base-uri 'none'`,
+  };
+}
+function agrPublicDoc(title, body, nonce) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${agrEsc(title)} | SouthBridge Media</title><style>${ADMIN_CSS}${AGR_CSS}</style></head><body class="agr-focus"><a class="agr-skip" href="#main">Skip to content</a>${body}<script nonce="${nonce}">${AGR_JS}</script></body></html>`;
+}
+
+function agrAdminShell(title, active, body, msg) {
+  return adminPage(title, active, body, { msg: msg || '' });
+}
+
+async function agrListDeals(env, who, status) {
+  await agrEnsure(env);
+  const owner = agrIsOwner(who, env);
+  let sql = 'SELECT * FROM agreement_deals';
+  const args = [];
+  const where = [];
+  if (!owner) { where.push('rep_email = ?'); args.push(String(who.email || '').toLowerCase()); }
+  if (status && AGR_STATUSES.includes(status)) { where.push('status = ?'); args.push(status); }
+  if (where.length) sql += ' WHERE ' + where.join(' AND ');
+  sql += ' ORDER BY id DESC LIMIT 300';
+  return (await env.DB.prepare(sql).bind(...args).all()).results || [];
+}
+
+function agrStatusTabs(base, current) {
+  const items = [['', 'All']].concat(AGR_STATUSES.map((s) => [s, AGR_STATUS_LABEL[s]]));
+  return `<div class="tabs" role="navigation" aria-label="Deal status">${items.map(([k, l]) => `<a href="${base}${k ? '?status=' + k : ''}"${(current || '') === k ? ' class="on" aria-current="page"' : ''}>${agrEsc(l)}</a>`).join('')}</div>`;
+}
+
+async function agreementsAdmin(req, env, url, p, who) {
+  await agrEnsure(env);
+  if (!(await agrCanUse(who, env))) {
+    return new Response(adminDoc('Not allowed', `<div class="login"><div class="box"><h1>Not allowed</h1><p>The agreements permission is required to send website plan agreements.</p><p class="foot"><a href="/admin">Back to dashboard</a></p></div></div>`), { status: 403, headers: adminHeaders() });
+  }
+  const owner = agrIsOwner(who, env);
+  const msg = url.searchParams.get('msg') || '';
+
+  if (p === '/admin/deals' && req.method === 'GET') {
+    const status = url.searchParams.get('status') || '';
+    const rows = await agrListDeals(env, who, status);
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
+    const body = `<h1>Deals</h1><p class="agr-lead">${owner ? 'Owner view of every website plan deal.' : 'Your website plan deals.'} Commission is paid when the money is received, and all sales are final.</p>
+      <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a>${owner ? '<a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a>' : ''}</div>
+      ${agrStatusTabs('/admin/deals', status)}${table}`;
+    return agrAdminShell('Deals', 'deals', body, msg);
+  }
+
+  if (p === '/admin/deals/new' && req.method === 'GET') {
+    const contacts = (await env.DB.prepare('SELECT id, name, company, email FROM contacts ORDER BY name COLLATE NOCASE LIMIT 300').all()).results || [];
+    const opts = contacts.map((c) => `<option value="${c.id}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
+    const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. The customer receives a signing link by email. The link expires and cannot be guessed.</p>
+      <form class="agr-form" method="post" action="/admin/deals/new">
+        <label class="wide"><span>Existing customer</span><select name="contact_id"><option value="">Create a new customer</option>${opts}</select></label>
+        <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name"></label>
+        <label><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
+        <label class="wide"><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email"></label>
+        <label class="wide"><span>Plan</span><select name="plan_key" required><option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option></select></label>
+        <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
+      </form>`;
+    return agrAdminShell('Send an agreement', 'deals', body, msg);
+  }
+
+  if (p === '/admin/deals/new' && req.method === 'POST') {
+    const b = await readBody(req);
+    let contactId = Number(b.contact_id || 0) || null;
+    let name = String(b.customer_name || '').trim().slice(0, 160);
+    let business = String(b.business_name || '').trim().slice(0, 160);
+    let email = String(b.customer_email || '').trim().toLowerCase().slice(0, 200);
+    if (contactId) {
+      const c = await env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(contactId).first();
+      if (!c) return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('That customer was not found.') } });
+      if (!owner) {
+        const ownerEmail = String(c.owner_email || '').toLowerCase();
+        if (ownerEmail && ownerEmail !== String(who.email || '').toLowerCase()) {
+          return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('You can use only customers assigned to you.') } });
+        }
+      }
+      name = name || c.name || '';
+      business = business || c.company || name;
+      email = email || String(c.email || '').toLowerCase();
+    }
+    const plan = await agrPlan(env, String(b.plan_key || ''));
+    if (!plan || !name || !business || !agrEmailOk(email)) {
+      return new Response(null, { status: 303, headers: { location: '/admin/deals/new?msg=' + encodeURIComponent('Enter the customer name, business, a valid email, and a plan.') } });
+    }
+    if (!contactId) {
+      const now = agrNow();
+      const ins = await env.DB.prepare('INSERT INTO contacts (name, company, email, type, stage, source, owner_email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(name, business, email, 'brand', 'proposal', 'agreement', String(who.email || '').toLowerCase(), now, now).run();
+      contactId = ins.meta.last_row_id;
+    }
+    const token = agrToken();
+    const tokenHash = await agrSha256(token);
+    const ttlH = Number(await agrSetting(env, 'sign_ttl_hours', '336')) || 336;
+    const exp = new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
+    const now = agrNow();
+    const publicId = agrPublicId();
+    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?)`)
+      .bind(publicId, contactId, name, business, email, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, now, now, now).run();
+    const dealId = ins.meta.last_row_id;
+    await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
+    const origin = usersOrigin(url);
+    const link = origin + '/agreement/' + token;
+    const mail = await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
+    const note = mail.ok ? 'Agreement sent.' : 'The deal was saved, but the email did not send: ' + mail.error;
+    return new Response(null, { status: 303, headers: { location: '/admin/deals/' + dealId + '?msg=' + encodeURIComponent(note) } });
+  }
+
+  const detail = p.match(/^\/admin\/deals\/(\d+)$/);
+  if (detail && req.method === 'GET') {
+    const deal = await agrDealById(env, Number(detail[1]));
+    if (!agrCanSeeDeal(who, env, deal)) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    const events = (await env.DB.prepare('SELECT * FROM agreement_events WHERE deal_id = ? ORDER BY id ASC').bind(deal.id).all()).results || [];
+    const comm = await env.DB.prepare('SELECT * FROM agreement_commissions WHERE deal_id = ?').bind(deal.id).first();
+    const stripeBits = [];
+    if (deal.stripe_checkout_session_id) stripeBits.push(`<a href="https://dashboard.stripe.com/checkout/sessions/${agrEsc(deal.stripe_checkout_session_id)}" rel="noopener noreferrer">Checkout session</a>`);
+    if (deal.stripe_subscription_id) stripeBits.push(`<a href="https://dashboard.stripe.com/subscriptions/${agrEsc(deal.stripe_subscription_id)}" rel="noopener noreferrer">Subscription</a>`);
+    if (deal.stripe_invoice_id) stripeBits.push(`<a href="https://dashboard.stripe.com/invoices/${agrEsc(deal.stripe_invoice_id)}" rel="noopener noreferrer">Invoice</a>`);
+    const frozen = deal.rendered_html ? `<h2>Frozen agreement</h2><div class="agr-doc">${agrEsc(deal.rendered_html)}</div><p>SHA-256: <code>${agrEsc(deal.rendered_sha256)}</code></p>` : '';
+    const voidForm = deal.status !== 'void' && deal.status !== 'sent' && deal.status !== 'viewed' ? '' : '';
+    const canVoid = deal.status !== 'void';
+    const body = `<h1>${agrEsc(deal.customer_name)}</h1>
+      <p class="agr-lead">${agrEsc(deal.business_name)}, ${agrEsc(deal.customer_email)}, ${agrEsc((AGR_PLANS[deal.plan_key] || {}).name || deal.plan_key)}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
+      <div class="agr-actions">
+        <a class="agr-btn sec" href="/admin/deals">All deals</a>
+        ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
+      </div>
+      <dl>
+        <div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
+        <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
+        <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>
+        <div><dt>Rep</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
+        <div class="wide"><dt>Stripe</dt><dd>${stripeBits.join(', ') || 'No Stripe records yet.'}</dd></div>
+      </dl>
+      ${frozen}
+      <h2>Timeline</h2>
+      <ol class="agr-tl">${events.map((e) => `<li><time>${agrEsc(e.at)} UTC</time>${agrEsc(e.kind)}: ${agrEsc(e.detail || '')}</li>`).join('') || '<li>No events yet.</li>'}</ol>
+      ${canVoid ? `<h2>Void this agreement</h2><p class="agr-lead">A signed agreement cannot be edited. Void it with a reason if it should no longer be used.</p><form class="agr-form" method="post" action="/admin/deals/${deal.id}/void"><label class="wide"><span>Reason</span><textarea name="reason" required maxlength="500"></textarea></label><div class="wide"><button class="agr-btn" type="submit">Void agreement</button></div></form>` : `<p class="agr-note">Voided: ${agrEsc(deal.void_reason || '')}</p>`}`;
+    return agrAdminShell('Deal', 'deals', body, msg);
+  }
+
+  const pdf = p.match(/^\/admin\/deals\/(\d+)\/pdf$/);
+  if (pdf && req.method === 'GET') {
+    const deal = await agrDealById(env, Number(pdf[1]));
+    if (!agrCanSeeDeal(who, env, deal) || !deal.pdf_key) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    const file = await agrLoadFile(env, deal.pdf_key);
+    if (!file) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    return new Response(file.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="southbridge-agreement-' + deal.public_id + '.pdf"', 'cache-control': 'no-store' } });
+  }
+
+  const voidP = p.match(/^\/admin\/deals\/(\d+)\/void$/);
+  if (voidP && req.method === 'POST') {
+    const deal = await agrDealById(env, Number(voidP[1]));
+    if (!agrCanSeeDeal(who, env, deal)) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    if (deal.status === 'void') return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id } });
+    const b = await readBody(req);
+    const reason = String(b.reason || '').trim().slice(0, 500);
+    if (!reason) return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id + '?msg=' + encodeURIComponent('Enter a reason to void this agreement.') } });
+    const now = agrNow();
+    await env.DB.prepare(`UPDATE agreement_deals SET status = 'void', void_reason = ?, voided_at = ?, voided_by = ?, token_hash = ?, updated_at = ? WHERE id = ?`)
+      .bind(reason, now, who.email, 'void-' + deal.id + '-' + agrToken().slice(0, 12), now, deal.id).run();
+    await agrEvent(env, deal.id, 'void', reason, who.email);
+    return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id + '?msg=' + encodeURIComponent('Agreement voided.') } });
+  }
+
+  if (p === '/admin/commissions' && req.method === 'GET') {
+    let sql = 'SELECT c.*, d.customer_name, d.business_name, d.plan_key FROM agreement_commissions c JOIN agreement_deals d ON d.id = c.deal_id';
+    const args = [];
+    if (!owner) { sql += ' WHERE c.rep_email = ?'; args.push(String(who.email || '').toLowerCase()); }
+    sql += ' ORDER BY c.id DESC LIMIT 300';
+    const rows = (await env.DB.prepare(sql).bind(...args).all()).results || [];
+    const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Rep</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
+    const pay = owner ? `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>` : '';
+    const body = `<h1>Commissions</h1><p class="agr-lead">${owner ? 'Owner view of commissions owed.' : 'Your commissions.'} Amount still owed: ${agrEsc(agrMoney(owed))}.</p>${table}${pay}`;
+    return agrAdminShell('Commissions', 'deals', body, msg);
+  }
+
+  if (p === '/admin/commissions/pay' && req.method === 'POST') {
+    if (!owner) return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+    const b = await readBody(req);
+    const id = Number(b.id);
+    const paidAt = String(b.paid_at || '').trim();
+    const note = String(b.note || '').trim().slice(0, 300);
+    const row = await env.DB.prepare('SELECT * FROM agreement_commissions WHERE id = ?').bind(id).first();
+    if (!row) return new Response(null, { status: 303, headers: { location: '/admin/commissions?msg=' + encodeURIComponent('Commission not found.') } });
+    await env.DB.prepare(`UPDATE agreement_commissions SET status = 'paid', paid_at = ?, paid_note = ?, paid_by = ? WHERE id = ?`).bind(paidAt, note, who.email, id).run();
+    await agrEvent(env, row.deal_id, 'commission_paid', note || 'Marked paid.', who.email);
+    return new Response(null, { status: 303, headers: { location: '/admin/commissions?msg=' + encodeURIComponent('Commission marked paid.') } });
+  }
+
+  if ((p === '/admin/agreements/template' || p === '/admin/agreements/settings') && !owner) {
+    return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+  }
+  if (p === '/admin/agreements/template' && req.method === 'GET') {
+    const tpl = await agrTemplate(env);
+    const body = `<h1>Agreement template</h1><p class="agr-lead">This template is marked DRAFT until legal review is finished. Placeholders: customer_name, business_name, plan_name, setup_price, monthly_price, date, includes.</p>
+      <form class="agr-form" method="post" action="/admin/agreements/template">
+        <label class="wide"><span>Title</span><input name="title" value="${agrEsc(tpl.title)}" required></label>
+        <label class="wide"><span>Body</span><textarea name="body" rows="22" required>${agrEsc(tpl.body)}</textarea></label>
+        <div class="wide"><button class="agr-btn" type="submit">Save template</button></div>
+      </form>`;
+    return agrAdminShell('Agreement template', 'deals', body, msg);
+  }
+  if (p === '/admin/agreements/template' && req.method === 'POST') {
+    const b = await readBody(req);
+    const title = String(b.title || '').trim().slice(0, 200);
+    const body = String(b.body || '').trim().slice(0, 20000);
+    if (!title || !body) return new Response(null, { status: 303, headers: { location: '/admin/agreements/template?msg=' + encodeURIComponent('Title and body are required.') } });
+    await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_by = ?, updated_at = ? WHERE slug = 'website-plan'`).bind(title, body, who.email, agrNow()).run();
+    return new Response(null, { status: 303, headers: { location: '/admin/agreements/template?msg=' + encodeURIComponent('Template saved.') } });
+  }
+  if (p === '/admin/agreements/settings' && req.method === 'GET') {
+    const full = await agrSetting(env, 'full_commission_cents', '0');
+    const dollars = (Number(full || 0) / 100).toFixed(2);
+    const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission is not set yet, so it defaults to 0 until you enter an amount. Commission is paid when the money is received.</p>
+      <form class="agr-form" method="post" action="/admin/agreements/settings">
+        <label><span>Full Business Suite commission (USD)</span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal"></label>
+        <div class="wide"><button class="agr-btn" type="submit">Save settings</button></div>
+      </form>`;
+    return agrAdminShell('Commission settings', 'deals', body, msg);
+  }
+  if (p === '/admin/agreements/settings' && req.method === 'POST') {
+    const b = await readBody(req);
+    const dollars = Number(String(b.full_commission || '0').replace(/[^0-9.]/g, ''));
+    const cents = Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0;
+    await env.DB.prepare(`INSERT OR REPLACE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', ?, ?)`).bind(String(cents), agrNow()).run();
+    return new Response(null, { status: 303, headers: { location: '/admin/agreements/settings?msg=' + encodeURIComponent('Settings saved.') } });
+  }
+
+  return null;
+}
+
+async function agreementsPublic(req, env, url, p) {
+  if (!p.startsWith('/agreement/')) return null;
+  await agrEnsure(env);
+  const ip = agrIp(req);
+  if (!(await agrRateLimit(env, 'sign', ip, 30, 15 * 60 * 1000))) {
+    return new Response('Too many requests. Try again later.', { status: 429, headers: { 'cache-control': 'no-store' } });
+  }
+  const m = p.match(/^\/agreement\/([a-f0-9]{64})(?:\/(sign|pay|paid))?$/);
+  if (!m) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  const token = m[1];
+  const action = m[2] || '';
+  const hash = await agrSha256(token);
+  const deal = await agrDealByTokenHash(env, hash);
+  const nonce = b64u(crypto.getRandomValues(new Uint8Array(16)));
+  if (!deal || deal.status === 'void') return new Response(agrPublicDoc('Agreement', '<main id="main" class="agr-sign"><h1>This agreement is not available</h1><p>The link is invalid, expired, or voided.</p></main>', nonce), { status: 404, headers: agrPublicHeaders(nonce) });
+  if (deal.token_expires_at && Date.parse(deal.token_expires_at) < Date.now() && !deal.signed_at) {
+    return new Response(agrPublicDoc('Agreement', '<main id="main" class="agr-sign"><h1>This signing link has expired</h1><p>Ask your SouthBridge Media contact to send a new agreement.</p></main>', nonce), { status: 410, headers: agrPublicHeaders(nonce) });
+  }
+  const plan = await agrPlan(env, deal.plan_key);
+  const tpl = await agrTemplate(env);
+
+  if (!action && req.method === 'GET') {
+    if (deal.status === 'sent') {
+      await env.DB.prepare(`UPDATE agreement_deals SET status = 'viewed', viewed_at = ?, updated_at = ? WHERE id = ? AND status = 'sent'`).bind(agrNow(), agrNow(), deal.id).run();
+      await agrEvent(env, deal.id, 'viewed', 'Customer opened the signing page.', deal.customer_email);
+    }
+    const rendered = deal.rendered_html || agrFill(tpl.body, deal, plan);
+    const signed = !!deal.signed_at;
+    const body = `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
+      <p class="agr-lead">Please read the agreement, consent to electronic records, and type your full legal name to sign.</p>
+      <div class="agr-doc">${agrEsc(rendered)}</div>
+      ${signed ? `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p><p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>` : `
+      <form method="post" action="/agreement/${token}/sign">
+        <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
+        <label><span>Full legal name</span><input name="signer_name" required maxlength="160" autocomplete="name"></label>
+        <p>Optional drawn signature</p>
+        <canvas id="agr-pad" class="agr-pad" width="640" height="160" tabindex="0" aria-label="Optional signature pad. Drawing is optional because the typed legal name is the signature."></canvas>
+        <input type="hidden" name="signature" id="agr-signature" value="">
+        <p><button class="agr-btn sec" type="button" id="agr-clear">Clear drawing</button></p>
+        <button class="agr-btn" type="submit">Sign</button>
+      </form>`}</main>`;
+    return new Response(agrPublicDoc('Sign agreement', body, nonce), { headers: agrPublicHeaders(nonce) });
+  }
+
+  if (action === 'sign' && req.method === 'POST') {
+    if (deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
+    const b = await readBody(req);
+    const consent = String(b.consent || '') === '1';
+    const signer = String(b.signer_name || '').trim().slice(0, 160);
+    if (!consent) {
+      return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Consent is required</h1><p>Check the electronic business consent box before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+    }
+    if (signer.length < 2) {
+      return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Legal name is required</h1><p>Type your full legal name to sign.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+    }
+    const rendered = agrFill(tpl.body, deal, plan);
+    const sha = await agrSha256(rendered);
+    const now = agrNow();
+    const ua = String(req.headers.get('user-agent') || '').slice(0, 400);
+    const sig = String(b.signature || '');
+    const png = sig.startsWith('data:image/png;base64,') ? sig.slice(0, 200000) : '';
+    await env.DB.prepare(`UPDATE agreement_deals SET status = 'signed', rendered_html = ?, rendered_sha256 = ?, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
+      .bind(rendered, sha, signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, now, deal.id).run();
+    const frozen = await agrDealById(env, deal.id);
+    if (frozen.rendered_sha256 !== sha) {
+      return new Response('The signed agreement could not be frozen.', { status: 500 });
+    }
+    const pdfBytes = agrBuildPdf(frozen, plan);
+    const key = 'agreements/' + frozen.public_id + '.pdf';
+    await agrStoreFile(env, key, pdfBytes, 'application/pdf');
+    await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
+    await agrEvent(env, deal.id, 'signed', 'Signed by ' + signer + '. Hash ' + sha + '.', signer);
+    const mailText = 'Attached is the signed SouthBridge Media website plan agreement for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
+    await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
+    await agrSendEmail(env, AGR_OWNER, 'Signed website plan agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+    return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
+  }
+
+  if (action === 'pay' && (req.method === 'GET' || req.method === 'POST')) {
+    if (!deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
+    if (!agrStripeReady(env)) {
+      return new Response(agrPublicDoc('Payment', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>Payment will open on Stripe Checkout after SouthBridge Media connects Stripe. Card details are never collected on this website.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
+    }
+    try {
+      deal._token = token;
+      const checkout = await agrCreateCheckout(env, deal, url.origin);
+      return new Response(null, { status: 303, headers: { location: checkout } });
+    } catch (err) {
+      return new Response(agrPublicDoc('Payment', '<main id="main" class="agr-sign"><h1>Payment could not start</h1><p>' + agrEsc(err.message || 'Stripe Checkout is unavailable.') + '</p></main>', nonce), { status: 502, headers: agrPublicHeaders(nonce) });
+    }
+  }
+
+  if (action === 'paid' && req.method === 'GET') {
+    return new Response(agrPublicDoc('Payment received', '<main id="main" class="agr-sign"><h1>Thank you</h1><p>If Stripe accepted the payment, SouthBridge Media will confirm the subscription from the Stripe webhook. A signed copy of the agreement was emailed to you.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
+  }
+
+  return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+}
+
+async function agreementsWebhookGate(req, env) {
+  await agrEnsure(env);
+  const ip = agrIp(req);
+  if (!(await agrRateLimit(env, 'webhook', ip, 120, 60 * 1000))) {
+    return new Response(JSON.stringify({ ok: false, error: 'Too many requests' }), { status: 429, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  }
+  return null;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    agrEnsure, agrSha256, agrFill, agrBuildPdf, agrCreateCommission, agreementsStripeEvent, AGR_PLANS, AGR_CONSENT,
+  };
+}
