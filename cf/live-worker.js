@@ -2782,10 +2782,11 @@ async function stripeVerifySig(secret, payload, header) {
 
 async function stripeWebhook(req, env) {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { 'cache-control': 'no-store' } });
+  const header = req.headers.get('stripe-signature') || '';
+  if (!header) return json({ ok: false, error: 'Invalid signature' }, 400);
   const secret = String(env.STRIPE_WEBHOOK_SECRET || '').trim();
   if (!secret) return json({ ok: false, error: 'Stripe is not connected' }, 503);
   const payload = await req.text();
-  const header = req.headers.get('stripe-signature') || '';
   if (!(await stripeVerifySig(secret, payload, header))) return json({ ok: false, error: 'Invalid signature' }, 400);
   let event;
   try { event = JSON.parse(payload); } catch { return json({ ok: false, error: 'Invalid payload' }, 400); }
@@ -3713,19 +3714,56 @@ const SETUP_SECTIONS = [
       },
       {
         n: 19,
-        title: 'Website plan agreements, e-sign, and commissions',
-        task: ['Apply the additive D1 migration in cf/agreements-schema.sql so deals, signing records, commission ledger rows, rate-limit rows, and the draft agreement template exist. Create an R2 bucket named southbridge-agreements and bind it to the Worker as AGREEMENTS so signed PDFs are stored off the database. Set Worker secrets STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, and STRIPE_WEBHOOK_SECRET from the Stripe test-mode account first. Point a Stripe webhook at https://sbridgemedia.com/api/stripe/webhook for checkout.session.completed, invoice.paid, and invoice.payment_failed. Grant the agreements permission to each account executive who should send plans. The owner account always has that permission.'],
-        why: 'The D1 migration stores the deal, the frozen agreement hash, and the commission ledger. The R2 bucket keeps the signed PDF. The Stripe secrets let Checkout and the webhook run without putting keys in source. The webhook updates deal status and creates the commission when the first invoice is paid. The permission keeps reps on their own deals.',
-        needs: 'Owner approval, the additive migration, the R2 bucket and AGREEMENTS binding, Stripe test-mode secrets, the webhook endpoint, and the existing EMAIL binding that sends from noreply@notify.sbridgemedia.com.',
-        statuses: [
-          { tone: 'pending', text: 'This source adds the agreements flow. Production D1, R2, Stripe secrets, and the webhook are not applied by this change.' },
-          { tone: 'verify', text: 'Confirm the Email binding can deliver to customer addresses. A destination restriction that only allows matt@sbridgemedia.com will block signing-link mail.' },
-        ],
-        check: 'On a local or preview Worker: send a Base Plan agreement, open the signing link, sign with consent, confirm the hash stays the same after a second read, and confirm a mocked invoice.paid event creates one commission row.',
-        refs: [{ label: 'Deals', href: '/admin/deals' }, { label: 'Stripe Checkout subscriptions', href: 'https://docs.stripe.com/payments/checkout/build-subscriptions' }, { label: 'Stripe webhooks', href: 'https://docs.stripe.com/webhooks' }],
+        title: 'Apply the agreements D1 schema',
+        task: ['Apply the additive SQL in cf/agreements-schema.sql to D1 morrow-media-crm. This creates the deal, signing, commission, rate-limit, and agreement template tables. Do not drop or rewrite existing tables.'],
+        why: 'E-sign cannot store a deal, a frozen agreement hash, or a commission row until these tables exist.',
+        needs: 'Owner approval and access to D1 morrow-media-crm.',
+        statuses: [{ tone: 'pending', text: 'The agreements schema is in this source and has not been applied to production D1 by this change.' }],
+        check: 'Confirm agreement_deals, agreement_templates, agreement_commissions, and agreement_files exist, and that the website-plan template is the Website Services Agreement.',
+        refs: [{ label: 'Deals', href: '/admin/deals' }],
       },
       {
         n: 20,
+        title: 'Create the agreements R2 bucket',
+        task: ['Create R2 bucket southbridge-agreements and bind it to Worker morrow-media as AGREEMENTS. Signed PDFs and the certificate of completion are stored in that bucket.'],
+        why: 'The signed PDF needs durable file storage outside the Worker bundle.',
+        needs: 'Owner approval and Cloudflare R2 access.',
+        statuses: [{ tone: 'pending', text: 'The southbridge-agreements bucket and AGREEMENTS binding are not created by this change.' }],
+        check: 'After an approved publish, sign a test agreement and download the PDF from the deal page.',
+        refs: [{ label: 'R2 buckets', href: 'https://developers.cloudflare.com/r2/buckets/create-buckets/' }],
+      },
+      {
+        n: 21,
+        title: 'Confirm the EMAIL binding for signing mail',
+        task: ['Keep the existing EMAIL send binding on Worker morrow-media. Signing links and signed PDF copies send from noreply@notify.sbridgemedia.com to the customer and to matt@sbridgemedia.com. Confirm the binding can deliver to customer addresses, not only to matt@sbridgemedia.com.'],
+        why: 'The customer cannot open a signing link that never arrives.',
+        needs: 'The existing EMAIL binding and permission to send from notify.sbridgemedia.com.',
+        statuses: [{ tone: 'verify', text: 'Customer delivery still needs a live send check after publish. A destination restriction would block signing-link mail.' }],
+        check: 'Send one agreement to an address the owner controls and confirm the signing email arrives.',
+        refs: [{ label: 'Deals', href: '/admin/deals' }],
+      },
+      {
+        n: 22,
+        title: 'Add Stripe secrets later',
+        task: ['E-sign works before Stripe is connected. Leave STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, and STRIPE_WEBHOOK_SECRET unset until the SouthBridge Stripe account review is finished. Admin then shows Stripe not connected, and the signed page says Payment link will follow. After the keys exist, set those three Worker secrets. Checkout turns on with no code change.'],
+        why: 'The Stripe account is still under review, and card charging must stay off until the keys are available.',
+        needs: 'Stripe account acct_1Us6kSEOSBHqXvZA after review, then the three Worker secrets.',
+        statuses: [{ tone: 'pending', text: 'Stripe secrets are not set. E-sign can go live without them.' }],
+        check: 'With the secrets absent, sign an agreement and confirm the page says Payment link will follow. After the secrets are set, confirm Checkout opens.',
+        refs: [{ label: 'Deals', href: '/admin/deals' }],
+      },
+      {
+        n: 23,
+        title: 'Add the Stripe webhook when keys exist',
+        task: ['When the Stripe secrets are set, add a webhook endpoint at https://sbridgemedia.com/api/stripe/webhook for checkout.session.completed, invoice.paid, and invoice.payment_failed. Unsigned requests are rejected. The webhook does not process events while Stripe is not connected.'],
+        why: 'The webhook updates deal status and creates the commission ledger row when the first invoice is paid.',
+        needs: 'STRIPE_WEBHOOK_SECRET and the Stripe dashboard webhook settings.',
+        statuses: [{ tone: 'pending', text: 'The webhook can wait until the Stripe keys exist.' }],
+        check: 'Send a signed test event and confirm a bad signature is rejected.',
+        refs: [{ label: 'Stripe webhooks', href: 'https://docs.stripe.com/webhooks' }],
+      },
+      {
+        n: 24,
         title: 'Payments and outbound notifications',
         optional: true,
         task: ['Card checkout for invoices is covered in the previous step. Add transactional email or calendar email invitations only if the owner asks. Stored forms and a business mailbox do not send those messages by themselves.'],
@@ -3743,7 +3781,7 @@ const SETUP_SECTIONS = [
     intro: 'A home page that loads is not the same as a site someone can operate next month.',
     steps: [
       {
-        n: 21,
+        n: 25,
         title: 'Backups, monitoring, and launch approval',
         task: ['Keep private source backups, D1 exports, a restore drill, a DNS inventory, uptime and error checks, and a rollback plan. Preserve live override records when planning recovery. No complete backup routine or restore drill is evidenced here.'],
         why: 'The site is not operationally ready only because the home page loads.',
@@ -3753,7 +3791,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'D1 recovery', href: 'https://developers.cloudflare.com/d1/reference/time-travel/' }, { label: 'Workers observability', href: 'https://developers.cloudflare.com/workers/observability/' }],
       },
       {
-        n: 22,
+        n: 26,
         title: 'Maintain ownership, renewals, and costs',
         task: ['On an agreed cadence, review domain and mailbox renewals, provider usage, API spending, permissions, security updates, dependency and build checks, backups, content, and broken links. This page does not create a recurring job.'],
         why: 'Cost and security follow continued use and provider settings. A one-time estimate is not a billing inventory.',

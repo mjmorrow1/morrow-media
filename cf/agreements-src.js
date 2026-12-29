@@ -29,43 +29,80 @@ const AGR_PLANS = {
   },
 };
 const AGR_CONSENT = 'I agree to do business electronically with SouthBridge Media. I consent under the federal ESIGN Act and the Florida Uniform Electronic Transactions Act (UETA) to receive this agreement and related records electronically, and I understand that typing my full legal name is my electronic signature.';
-const AGR_TEMPLATE_TITLE = 'DRAFT website services agreement, pending legal review';
-const AGR_TEMPLATE_BODY = `DRAFT. Pending legal review. This placeholder is not legal advice and is not a final contract.
-
-SouthBridge Media website services agreement
+const AGR_TEMPLATE_TITLE = 'Website Services Agreement';
+const AGR_TEMPLATE_BODY = `Website Services Agreement
 
 Date: {{date}}
 
-This agreement is between SouthBridge Media, St. Petersburg, Florida, and {{customer_name}} of {{business_name}} (the customer).
+This Website Services Agreement is between SouthBridge Media LLC, a Florida limited liability company, 2040 Lakewood Club Dr S, Unit D, St. Petersburg, FL 33712 ("SouthBridge Media LLC"), and {{customer_name}} of {{business_name}} ("Client").
 
-1. Plan
-The customer selects the {{plan_name}}.
+1. Parties
+SouthBridge Media LLC will provide the website services in this agreement. Client is the person or business named above.
 
-2. Fees
-Setup fee: {{setup_price}}, due when this agreement is signed.
-Monthly fee: {{monthly_price}}, billed each month after the setup fee.
+2. Plan selected
+Client selects the {{plan_name}}.
+Setup fee: {{setup_price}}, due at signing.
+Monthly fee: {{monthly_price}}, billed in advance.
 
-3. Included services
-{{includes}}
+Base Plan: $399 setup and $99 per month. The Base Plan includes website design, build, hosting, and maintenance, 1 business email account, Google Business Profile setup, and a lite dashboard for change requests.
 
-4. Payment
-The customer pays through Stripe Checkout. Card details are entered on Stripe pages. SouthBridge Media does not collect card numbers on this website.
+Full Business Suite: $799 setup and $299 per month. The Full Business Suite includes everything in the Base Plan, up to 5 business email accounts, a full backend admin screen with data and analytics, and Google Business Profile setup plus ongoing management. Each email seat above 5 is $15 per month.
 
-5. Commission
-The account executive commission is paid when SouthBridge Media receives the customer payment.
+The plan filled in from the admin form for this agreement is {{plan_name}}. Included services for that plan: {{includes}}
 
-6. Final sale
-All sales are final.
+3. Scope
+SouthBridge Media LLC will design, build, host, and maintain the website for the selected plan. For the Full Business Suite, SouthBridge Media LLC will also provide business email for up to 5 accounts, plus any extra seats Client orders.
 
-7. Electronic signature
-The customer may sign electronically. The signed copy, the signature record, and the SHA-256 hash of the frozen agreement are kept with the deal.
+4. Client responsibilities
+Client will provide content, logos, and other materials needed for the site. Client will review and approve work in a reasonable time. Client will give accurate business, billing, and contact information and will keep that information current.
 
-Customer name: {{customer_name}}
+5. Billing
+The setup fee is due at signing. The monthly fee is billed in advance. The monthly plan renews automatically from month to month until it is cancelled under this agreement. If a payment link is not ready at signing, SouthBridge Media LLC will send the payment link afterward.
+
+6. All sales final
+All sales are final. Fees are not refundable, including setup fees and monthly fees already paid.
+
+7. Late or failed payment
+If a payment is late or fails, SouthBridge Media LLC may suspend the website, hosting, email, or related services after notice to Client. Service may stay suspended until the account is current.
+
+8. Cancellation
+Client may cancel the monthly plan with 30 days written notice. Cancellation does not refund fees already paid for the current or earlier periods. The setup work and setup fee remain final.
+
+9. Ownership
+Client owns Client content and Client domain names. SouthBridge Media LLC keeps its templates, tools, code libraries, and methods. After Client has paid in full for the setup fee and any amounts then due, SouthBridge Media LLC grants Client a license to use the delivered website for Client business. Hosting and monthly services continue only while the monthly plan is active and paid.
+
+10. Client intellectual property
+Client warrants that Client has the rights to all content, trademarks, photos, and other materials Client supplies, and that those materials do not violate the rights of any other person.
+
+11. Confidentiality
+Each party will keep the other party's non-public business information confidential and will use it only to perform this agreement, unless disclosure is required by law.
+
+12. Limitation of liability
+SouthBridge Media LLC is not liable for indirect, incidental, special, or consequential damages. SouthBridge Media LLC total liability under this agreement is limited to the fees Client paid to SouthBridge Media LLC in the 3 months before the claim.
+
+13. No warranty of uptime or results
+SouthBridge Media LLC will use reasonable efforts to provide the services. SouthBridge Media LLC does not warrant uninterrupted uptime, a particular search ranking, a particular sales result, or any other specific business outcome.
+
+14. Indemnity
+Client will indemnify and hold harmless SouthBridge Media LLC from claims, losses, and costs arising from Client content, Client products or services, or Client breach of this agreement.
+
+15. Florida law and venue
+This agreement is governed by Florida law. Venue for any dispute is Pinellas County, Florida.
+
+16. Entire agreement
+This agreement is the entire agreement between the parties for the selected website plan. It replaces prior discussions about that plan. Changes must be in writing and agreed by both parties.
+
+17. Electronic signatures
+Electronic signatures are valid under the federal ESIGN Act and the Florida Uniform Electronic Transactions Act. Typing a full legal name, with consent to do business electronically, is an electronic signature. The signed copy and its SHA-256 hash are kept with the deal record.
+
+Client: {{customer_name}}
 Business: {{business_name}}
 Plan: {{plan_name}}
 Setup: {{setup_price}}
 Monthly: {{monthly_price}}
 Date: {{date}}
+
+SouthBridge Media LLC, Authorized Representative
 `;
 
 const AGR_CSS = `
@@ -151,9 +188,11 @@ async function agrEnsure(env) {
   ];
   for (const s of sql) await env.DB.prepare(s).run();
   await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '0', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
-  const tpl = await env.DB.prepare(`SELECT id FROM agreement_templates WHERE slug = 'website-plan'`).first();
+  const tpl = await env.DB.prepare(`SELECT id, body, updated_by FROM agreement_templates WHERE slug = 'website-plan'`).first();
   if (!tpl) {
     await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('website-plan', ?, ?, 'system', ?)`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
+  } else if (String(tpl.updated_by || '') === 'system' && String(tpl.body || '').includes('DRAFT. Pending legal review')) {
+    await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_at = ? WHERE slug = 'website-plan'`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
   }
   try {
     await env.DB.prepare(`INSERT OR IGNORE INTO admin_permissions (key, label, sort) VALUES ('agreements', 'Send website plan agreements', 4)`).run();
@@ -347,7 +386,10 @@ async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
 }
 
 function agrStripeReady(env) {
-  return !!(String(env.STRIPE_SECRET_KEY || '').trim() && String(env.STRIPE_WEBHOOK_SECRET || '').trim());
+  return !!(String(env.STRIPE_SECRET_KEY || '').trim() && String(env.STRIPE_PUBLISHABLE_KEY || '').trim() && String(env.STRIPE_WEBHOOK_SECRET || '').trim());
+}
+function agrStripeLabel(env) {
+  return agrStripeReady(env) ? 'Stripe connected' : 'Stripe not connected';
 }
 async function agrStripe(env, method, path, params) {
   const key = String(env.STRIPE_SECRET_KEY || '').trim();
@@ -513,7 +555,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
-    const body = `<h1>Deals</h1><p class="agr-lead">${owner ? 'Owner view of every website plan deal.' : 'Your website plan deals.'} Commission is paid when the money is received, and all sales are final.</p>
+    const body = `<h1>Deals</h1><p class="agr-lead">${owner ? 'Owner view of every website plan deal.' : 'Your website plan deals.'} Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a>${owner ? '<a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a>' : ''}</div>
       ${agrStatusTabs('/admin/deals', status)}${table}`;
     return agrAdminShell('Deals', 'deals', body, msg);
@@ -604,7 +646,7 @@ async function agreementsAdmin(req, env, url, p, who) {
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
         <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>
         <div><dt>Rep</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
-        <div class="wide"><dt>Stripe</dt><dd>${stripeBits.join(', ') || 'No Stripe records yet.'}</dd></div>
+        <div class="wide"><dt>Stripe</dt><dd>${agrEsc(agrStripeLabel(env))}${stripeBits.length ? '. ' + stripeBits.join(', ') : ''}</dd></div>
       </dl>
       ${frozen}
       <h2>Timeline</h2>
@@ -668,10 +710,10 @@ async function agreementsAdmin(req, env, url, p, who) {
   }
   if (p === '/admin/agreements/template' && req.method === 'GET') {
     const tpl = await agrTemplate(env);
-    const body = `<h1>Agreement template</h1><p class="agr-lead">This template is marked DRAFT until legal review is finished. Placeholders: customer_name, business_name, plan_name, setup_price, monthly_price, date, includes.</p>
+    const body = `<h1>Agreement template</h1><p class="agr-lead">This is the editable Website Services Agreement. It is not lawyer-reviewed. Placeholders: customer_name, business_name, plan_name, setup_price, monthly_price, date, includes.</p>
       <form class="agr-form" method="post" action="/admin/agreements/template">
         <label class="wide"><span>Title</span><input name="title" value="${agrEsc(tpl.title)}" required></label>
-        <label class="wide"><span>Body</span><textarea name="body" rows="22" required>${agrEsc(tpl.body)}</textarea></label>
+        <label class="wide"><span>Body</span><textarea name="body" rows="28" required>${agrEsc(tpl.body)}</textarea></label>
         <div class="wide"><button class="agr-btn" type="submit">Save template</button></div>
       </form>`;
     return agrAdminShell('Agreement template', 'deals', body, msg);
@@ -679,7 +721,7 @@ async function agreementsAdmin(req, env, url, p, who) {
   if (p === '/admin/agreements/template' && req.method === 'POST') {
     const b = await readBody(req);
     const title = String(b.title || '').trim().slice(0, 200);
-    const body = String(b.body || '').trim().slice(0, 20000);
+    const body = String(b.body || '').trim().slice(0, 40000);
     if (!title || !body) return new Response(null, { status: 303, headers: { location: '/admin/agreements/template?msg=' + encodeURIComponent('Title and body are required.') } });
     await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_by = ?, updated_at = ? WHERE slug = 'website-plan'`).bind(title, body, who.email, agrNow()).run();
     return new Response(null, { status: 303, headers: { location: '/admin/agreements/template?msg=' + encodeURIComponent('Template saved.') } });
@@ -786,7 +828,7 @@ async function agreementsPublic(req, env, url, p) {
   if (action === 'pay' && (req.method === 'GET' || req.method === 'POST')) {
     if (!deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
     if (!agrStripeReady(env)) {
-      return new Response(agrPublicDoc('Payment', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>Payment will open on Stripe Checkout after SouthBridge Media connects Stripe. Card details are never collected on this website.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
+      return new Response(agrPublicDoc('Agreement signed', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>Payment link will follow. Card details are never collected on this website.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
     }
     try {
       deal._token = token;
@@ -805,12 +847,20 @@ async function agreementsPublic(req, env, url, p) {
 }
 
 async function agreementsWebhookGate(req, env) {
-  await agrEnsure(env);
-  const ip = agrIp(req);
-  if (!(await agrRateLimit(env, 'webhook', ip, 120, 60 * 1000))) {
-    return new Response(JSON.stringify({ ok: false, error: 'Too many requests' }), { status: 429, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+  try {
+    await agrEnsure(env);
+    const ip = agrIp(req);
+    if (!(await agrRateLimit(env, 'webhook', ip, 120, 60 * 1000))) {
+      return new Response(JSON.stringify({ ok: false, error: 'Too many requests' }), { status: 429, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
+    const secret = String(env.STRIPE_WEBHOOK_SECRET || '').trim();
+    const header = req.headers.get('stripe-signature') || '';
+    if (!header) return new Response(JSON.stringify({ ok: false, error: 'Invalid signature' }), { status: 400, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    if (!secret) return new Response(JSON.stringify({ ok: false, error: 'Stripe is not connected' }), { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    return null;
+  } catch (err) {
+    return new Response(JSON.stringify({ ok: false, error: 'Webhook unavailable' }), { status: 503, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
-  return null;
 }
 
 if (typeof module !== 'undefined' && module.exports) {

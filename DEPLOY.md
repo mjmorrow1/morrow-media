@@ -112,20 +112,20 @@ Admin-only chat where Matt can ask Grok to change live site copy and CSS. Code: 
 - **Migration:** apply `cf/ai-schema.sql` to D1 `morrow-media-crm` (additive). Redeploy the Worker after.
 - **Source of truth:** overrides are live until reverted or a full KV redeploy replaces the underlying file (override still wins until Revert). Sync important edits back into `src/` / `public/` when you can.
 
-## Website plan agreements (preview only, not deployed)
+## Website plan agreements
 
-Git `main` is behind the live SouthBridge Media Worker. This branch recovers that live Worker source into `cf/live-worker.js` and adds website plan agreements on top of the existing Users, Permissions, contacts, email, and Stripe webhook path. Do not deploy this branch to production until the owner approves it. SouthBridge's live Stripe account is still being set up, so use Stripe test mode only.
+Git `main` is behind the live SouthBridge Media Worker. This branch recovers that live Worker source into `cf/live-worker.js` and adds website plan agreements on top of the existing Users, Permissions, contacts, email, and Stripe webhook path. E-sign works before Stripe keys exist. Do not deploy until the owner approves it.
 
 Ordered setup, after an approved publish:
 
-1. Apply `cf/agreements-schema.sql` to D1 `morrow-media-crm`. The tables store deals, the frozen signed agreement and SHA-256 hash, the commission ledger, rate-limit rows, and the draft template. D1 cannot enforce Postgres row-level security, so the Worker checks the signed-in user on every deals and commissions query. Reps see only their own rows.
-2. Create R2 bucket `southbridge-agreements` and bind it to Worker `morrow-media` as `AGREEMENTS`. Signed PDFs are stored there. If the binding is absent, the Worker falls back to D1 `agreement_files` for local preview only.
-3. Set Worker secrets `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` from the Stripe test-mode account. Checkout uses the secret key. The publishable key is stored for Stripe-hosted pages and is not used to collect cards on this site. The webhook secret verifies signatures.
-4. Add a Stripe webhook endpoint at `https://sbridgemedia.com/api/stripe/webhook` for `checkout.session.completed`, `invoice.paid`, and `invoice.payment_failed`. The existing invoice webhook stays on the same path. Agreement events update deal status, and the first paid invoice creates one commission ledger row.
-5. Confirm the existing `EMAIL` binding can send from `noreply@notify.sbridgemedia.com` to customer addresses. Signing links and signed PDF copies use that path. If the binding can only deliver to `matt@sbridgemedia.com`, customer mail will fail.
+1. Apply `cf/agreements-schema.sql` to D1 `morrow-media-crm`. The tables store deals, the frozen signed agreement and SHA-256 hash, the commission ledger, rate-limit rows, and the Website Services Agreement template. D1 cannot enforce Postgres row-level security, so the Worker checks the signed-in user on every deals and commissions query. Reps see only their own rows.
+2. Create R2 bucket `southbridge-agreements` and bind it to Worker `morrow-media` as `AGREEMENTS`. Signed PDFs are stored there.
+3. Keep the existing `EMAIL` binding. Signing links and signed PDF copies send from `noreply@notify.sbridgemedia.com` to the customer and to `matt@sbridgemedia.com`. Confirm the binding can deliver to customer addresses.
+4. Leave `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` unset until the Stripe account review is finished. Admin shows Stripe not connected, and the signed page says Payment link will follow. After the keys exist, set those three secrets. Checkout turns on with no code change.
+5. When the secrets are set, add a Stripe webhook at `https://sbridgemedia.com/api/stripe/webhook` for `checkout.session.completed`, `invoice.paid`, and `invoice.payment_failed`. Unsigned requests are rejected.
 6. Grant the `agreements` permission to each account executive who should send plans. The owner `matt@sbridgemedia.com` always has it.
 
-Local check: `npm run agreements-check`. Preview: `npm run dev:worker`.
+Local check: `npm run agreements-check`. Preview: `npm run dev:worker`. Build the Worker with `npm run build:agreements`.
 
 ## Admin setup guide (`/admin/setup`)
 

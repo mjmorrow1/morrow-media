@@ -121,7 +121,10 @@ async function signStripe(secret, payload) {
   const page = await fetch(base + '/agreement/' + token);
   const pageHtml = await page.text();
   assert(page.status === 200, 'signing page status ' + page.status);
-  assert(pageHtml.includes('DRAFT'), 'signing page missing DRAFT template');
+  assert(pageHtml.includes('Website Services Agreement'), 'signing page missing the agreement title');
+  assert(pageHtml.includes('SouthBridge Media LLC'), 'signing page missing SouthBridge Media LLC');
+  assert(pageHtml.includes('2040 Lakewood Club Dr S'), 'signing page missing the company address');
+  assert(!pageHtml.includes('DRAFT'), 'signing page still shows the draft placeholder');
   assert(pageHtml.includes('Jordan Lee'), 'signing page missing customer name');
   assert(pageHtml.includes('ESIGN'), 'signing page missing ESIGN consent');
 
@@ -198,7 +201,86 @@ async function signStripe(secret, payload) {
   const after = db.prepare('SELECT status FROM agreement_deals WHERE id = ?').get(deal.id);
   assert(after.status === 'active', 'deal status was not active after invoice.paid');
 
+  const dealsPage = await fetch(base + '/admin/deals', { headers: { cookie } });
+  const dealsHtml = await dealsPage.text();
+  assert(dealsHtml.includes('Stripe connected'), 'admin did not show Stripe connected while secrets were set');
+
   server.close();
+
+  const db2 = new Database(':memory:');
+  db2.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db2.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db2.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const emails2 = [];
+  const env2 = {
+    DB: d1(db2),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: { async send(msg) { emails2.push(msg); return { messageId: 'msg_' + emails2.length }; } },
+  };
+  let port2 = 0;
+  const server2 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.11' };
+    const r = await W.fetch(new Request('http://127.0.0.1:' + port2 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env2, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server2.listen(0, '127.0.0.1', resolve));
+  port2 = server2.address().port;
+  const base2 = 'http://127.0.0.1:' + port2;
+  const login2 = await fetch(base2 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie2 = (login2.headers.getSetCookie ? login2.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const send2 = await fetch(base2 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2, cookie: cookie2 },
+    body: 'customer_name=Riley+Chen&business_name=Chen+Studio&customer_email=riley%40example.com&plan_key=full',
+    redirect: 'manual',
+  });
+  assert(send2.status === 303, 'no-stripe send failed: ' + send2.status);
+  const token2 = String(emails2[0].text || '').match(/\/agreement\/([a-f0-9]{64})/)[1];
+  const signed2 = await fetch(base2 + '/agreement/' + token2 + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2 },
+    body: 'consent=1&signer_name=Riley+Chen',
+    redirect: 'manual',
+  });
+  assert(signed2.status === 303, 'no-stripe sign failed');
+  const pay2 = await fetch(base2 + '/agreement/' + token2 + '/pay');
+  const payHtml = await pay2.text();
+  assert(pay2.status === 200 && payHtml.includes('Payment link will follow'), 'payment follow-up page missing');
+  const deal2 = db2.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('riley@example.com');
+  assert(deal2 && deal2.rendered_sha256 && deal2.pdf_key && deal2.status === 'signed', 'no-stripe sign did not freeze the agreement');
+  assert(emails2.length >= 3, 'signed copies were not emailed');
+  const admin2 = await fetch(base2 + '/admin/deals', { headers: { cookie: cookie2 } });
+  assert((await admin2.text()).includes('Stripe not connected'), 'admin did not show Stripe not connected');
+  const unsigned = await fetch(base2 + '/api/stripe/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: 'evt_unsigned', type: 'invoice.paid', data: { object: {} } }),
+  });
+  assert(unsigned.status === 400, 'unsigned webhook was not rejected while Stripe was unconfigured: ' + unsigned.status);
+  const signedUnconfigured = await fetch(base2 + '/api/stripe/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': 't=1,v1=abcd' },
+    body: JSON.stringify({ id: 'evt_signed_unconfigured', type: 'invoice.paid', data: { object: {} } }),
+  });
+  assert(signedUnconfigured.status === 503, 'configured-looking webhook crashed or was accepted without a secret: ' + signedUnconfigured.status);
+
+  server2.close();
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);
