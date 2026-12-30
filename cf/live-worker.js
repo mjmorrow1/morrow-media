@@ -582,11 +582,12 @@ function usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements, pass
   }
   const items = [['CRM', '/admin/crm', 'crmapp'], ['Home', '/admin', 'subs'], ['Contacts', '/admin/contacts', 'contacts'], ['Calendar', '/admin/calendar', 'calendar'], ['Tickets', '/admin/tickets', 'tickets'], ['KPIs', '/admin/kpis', 'kpis'], ['Signings', '/admin/signings', 'signings']];
   if (canInvoices) items.push(['Jobs', '/admin/jobs', 'jobs'], ['Invoices', '/admin/invoices', 'invoices']);
+  if (canAgreements && isOwner) items.push(['Sales', '/admin/sales', 'sales']);
   if (canAgreements) items.push(['Deals', '/admin/deals', 'deals']);
   if (isOwner) items.push(['Site AI', '/admin/ai', 'ai']);
   if (canPerms) items.push(['Users', '/admin/users', 'users'], ['Permissions', '/admin/permissions', 'perms']);
   if (isOwner) items.push(['Setup guide', '/admin/setup', 'setup']);
-  const on = path.startsWith('/admin/crm') ? 'crmapp' : path.startsWith('/admin/users') ? 'users' : path.startsWith('/admin/permissions') ? 'perms' : path.startsWith('/admin/ai') ? 'ai' : path.startsWith('/admin/contacts') ? 'contacts' : path.startsWith('/admin/calendar') ? 'calendar' : path.startsWith('/admin/tickets') ? 'tickets' : path.startsWith('/admin/kpis') ? 'kpis' : path.startsWith('/admin/signings') ? 'signings' : path.startsWith('/admin/jobs') ? 'jobs' : path.startsWith('/admin/invoices') ? 'invoices' : path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements') ? 'deals' : path.startsWith('/admin/setup') ? 'setup' : 'subs';
+  const on = path.startsWith('/admin/crm') ? 'crmapp' : path.startsWith('/admin/users') ? 'users' : path.startsWith('/admin/permissions') ? 'perms' : path.startsWith('/admin/ai') ? 'ai' : path.startsWith('/admin/contacts') ? 'contacts' : path.startsWith('/admin/calendar') ? 'calendar' : path.startsWith('/admin/tickets') ? 'tickets' : path.startsWith('/admin/kpis') ? 'kpis' : path.startsWith('/admin/signings') ? 'signings' : path.startsWith('/admin/jobs') ? 'jobs' : path.startsWith('/admin/invoices') ? 'invoices' : path.startsWith('/admin/sales') ? 'sales' : path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements') ? 'deals' : path.startsWith('/admin/setup') ? 'setup' : 'subs';
   return items.map(([l, h, k]) => `<a href="${h}"${k === on ? ' class="on" aria-current="page"' : ''}>${l}</a>`).join('');
 }
 async function usersDecorateHtml(html, who, env, path) {
@@ -984,7 +985,7 @@ async function admin(req, env, url, p) {
     if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
     return new Response(adminDoc('Not allowed', `<div class="login"><div class="box"><h1>Not allowed</h1><p>The invoices permission is required to manage jobs and invoices.</p><p class="foot"><a href="/admin">← Dashboard</a></p></div></div>`), { status: 403, headers: adminHeaders() });
   }
-  const agrScreen = p === '/admin/deals' || p.startsWith('/admin/deals/') || p === '/admin/commissions' || p.startsWith('/admin/commissions/') || p.startsWith('/admin/agreements/');
+  const agrScreen = p === '/admin/sales' || p === '/admin/deals' || p.startsWith('/admin/deals/') || p === '/admin/commissions' || p.startsWith('/admin/commissions/') || p.startsWith('/admin/agreements/');
   if (agrScreen) {
     const agr = await agreementsAdmin(req, env, url, p, who);
     if (agr) return ship(agr);
@@ -3772,8 +3773,8 @@ const SETUP_SECTIONS = [
           { tone: 'pending', text: 'Live Worker version 0772e5d5 still has EMAIL restricted to matt@sbridgemedia.com. Email Sending recipient_mode is verified_only. notify.sbridgemedia.com is not onboarded to Email Sending.' },
           { tone: 'verify', text: 'Customer delivery still needs a live send check after the binding or provider secret is applied. This change does not deploy.' },
         ],
-        check: 'Send one agreement to an address the owner controls that is not matt@sbridgemedia.com. Confirm the email arrives, or copy the signing link from the Sales or Deals page and open it.',
-        refs: [{ label: 'Deals', href: '/admin/deals' }, { label: 'Email Sending', href: 'https://developers.cloudflare.com/email-service/get-started/send-emails/' }, { label: 'Send bindings', href: 'https://developers.cloudflare.com/email-service/configuration/send-bindings/' }],
+        check: 'Send one agreement to an address the owner controls that is not matt@sbridgemedia.com. Confirm the email arrives, or copy the signing link from the Sales or Deals page and open it. The owner Sales screen is /admin/sales.',
+        refs: [{ label: 'Sales', href: '/admin/sales' }, { label: 'Deals', href: '/admin/deals' }, { label: 'Email Sending', href: 'https://developers.cloudflare.com/email-service/get-started/send-emails/' }, { label: 'Send bindings', href: 'https://developers.cloudflare.com/email-service/configuration/send-bindings/' }],
       },
       {
         n: 22,

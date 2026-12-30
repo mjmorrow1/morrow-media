@@ -497,7 +497,42 @@ async function signStripe(secret, payload) {
   assert(ownerHtml.includes('Commission by Sales Representative'), 'owner deals view missing the all-reps commission summary');
   assert(ownerHtml.includes('alex@example.com') && ownerHtml.includes('blair@example.com'), 'owner summary missing rep rows');
   assert(ownerHtml.includes('>Users<') && ownerHtml.includes('Setup guide'), 'owner nav lost Users or Setup guide');
+  assert(ownerHtml.includes('href="/admin/sales"') && ownerHtml.includes('>Sales<'), 'owner nav missing the Sales screen');
   assert(ownerHtml.includes('>Commission Rate</a>') && ownerHtml.includes('Creator Signing Rates'), 'owner screen missing Commission Rate tab');
+  const ownerSales = await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } });
+  const ownerSalesHtml = await ownerSales.text();
+  assert(ownerSales.status === 200, 'owner sales screen failed: ' + ownerSales.status);
+  assert(ownerSalesHtml.includes('<h1>Sales</h1>'), 'owner sales screen missing Sales heading');
+  assert(ownerSalesHtml.includes('Paid') && ownerSalesHtml.includes('Owed') && ownerSalesHtml.includes('Pending'), 'owner sales screen missing commission totals');
+  assert(ownerSalesHtml.includes('Send an agreement') && ownerSalesHtml.includes('name="from" value="sales"'), 'owner sales screen missing the send form');
+  assert(ownerSalesHtml.includes('name="customer_name"') && ownerSalesHtml.includes('name="customer_email"') && ownerSalesHtml.includes('name="plan_key"'), 'owner sales form is missing required fields');
+  assert(ownerSalesHtml.includes('Your agreements'), 'owner sales screen missing agreement status list');
+  assert(ownerSalesHtml.includes('>Transactions</a>') && ownerSalesHtml.includes('href="/admin/sales?tab=commission-rate"'), 'owner sales screen missing Transactions or Commission Rate tabs');
+  assert(ownerSalesHtml.includes('Creator Signing Rates'), 'owner sales screen missing Commission Rate content');
+  assert(ownerSalesHtml.includes('>Users<') && ownerSalesHtml.includes('Setup guide') && ownerSalesHtml.includes('>CRM<'), 'owner sales screen lost owner navigation');
+  assert(!ownerSalesHtml.includes('Commission by Sales Representative'), 'owner sales screen showed the all-reps summary');
+  assert(!ownerSalesHtml.includes('Casey Ng') && !ownerSalesHtml.includes('Drew Poe'), 'owner sales screen listed another rep deal');
+  const ownerSalesBody = (ownerSalesHtml.match(/<div class="agr-rep agr-sales"[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
+  assert(ownerSalesBody.includes('Sales') && !ownerSalesBody.includes('\u2014'), 'owner sales screen contains an em dash');
+  const ownerSend = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
+    body: 'from=sales&customer_name=Morgan+Lee&customer_email=morgan%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(ownerSend.status === 303, 'owner sales send failed: ' + ownerSend.status);
+  assert(String(ownerSend.headers.get('location') || '').startsWith('/admin/sales?'), 'owner sales send did not return to the sales screen: ' + ownerSend.headers.get('location'));
+  const ownerDeal = db3.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('morgan@example.com');
+  assert(ownerDeal && ownerDeal.rep_email === 'matt@sbridgemedia.com', 'owner deal was not attributed to the owner');
+  const ownerAfter = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
+  assert(ownerAfter.includes('Morgan Lee'), 'owner sales screen did not list the owner agreement');
+  assert(!ownerAfter.includes('Casey Ng') && !ownerAfter.includes('Drew Poe'), 'owner sales screen listed another rep deal after send');
+  const ownerDealPage = await (await fetch(base3 + '/admin/deals/' + ownerDeal.id, { headers: { cookie: ownerCookie3 } })).text();
+  assert(ownerDealPage.includes('href="/admin/sales"') && ownerDealPage.includes('Back to sales'), 'owner deal page missing the sales return link');
+  const repSalesHop = await fetch(base3 + '/admin/sales', { headers: { cookie: newCookie }, redirect: 'manual' });
+  assert(repSalesHop.status === 403, 'rep was not forbidden on the owner sales screen: ' + repSalesHop.status);
+  const ownerUsers = await fetch(base3 + '/admin/users', { headers: { cookie: ownerCookie3 } });
+  assert(ownerUsers.status === 200, 'owner lost the users screen');
   const ownerComm = await (await fetch(base3 + '/admin/commissions', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerComm.includes('Commission by Sales Representative'), 'owner commissions view missing the all-reps summary');
 

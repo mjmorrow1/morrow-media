@@ -799,13 +799,13 @@ function agrAdminShell(title, active, body, msg) {
   return adminPage(title, active, body, { msg: msg || '' });
 }
 
-async function agrListDeals(env, who, status) {
+async function agrListDeals(env, who, status, ownOnly) {
   await agrEnsure(env);
   const owner = agrIsOwner(who, env);
   let sql = 'SELECT * FROM agreement_deals';
   const args = [];
   const where = [];
-  if (!owner) { where.push('rep_email = ?'); args.push(String(who.email || '').toLowerCase()); }
+  if (!owner || ownOnly) { where.push('rep_email = ?'); args.push(String(who.email || '').toLowerCase()); }
   if (status && AGR_STATUSES.includes(status)) { where.push('status = ?'); args.push(status); }
   if (where.length) sql += ' WHERE ' + where.join(' AND ');
   sql += ' ORDER BY id DESC LIMIT 300';
@@ -817,11 +817,11 @@ function agrStatusTabs(base, current) {
   return `<div class="tabs" role="navigation" aria-label="Deal status">${items.map(([k, l]) => `<a href="${base}${k ? '?status=' + k : ''}"${(current || '') === k ? ' class="on" aria-current="page"' : ''}>${agrEsc(l)}</a>`).join('')}</div>`;
 }
 
-async function agrCommissionMap(env, who) {
+async function agrCommissionMap(env, who, ownOnly) {
   await agrEnsure(env);
   let sql = 'SELECT * FROM agreement_commissions';
   const args = [];
-  if (!agrIsOwner(who, env)) { sql += ' WHERE rep_email = ?'; args.push(String(who.email || '').toLowerCase()); }
+  if (!agrIsOwner(who, env) || ownOnly) { sql += ' WHERE rep_email = ?'; args.push(String(who.email || '').toLowerCase()); }
   const rows = (await env.DB.prepare(sql).bind(...args).all()).results || [];
   const map = new Map();
   for (const row of rows) map.set(row.deal_id, row);
@@ -917,15 +917,16 @@ function agrCommissionRateHtml() {
     + '</div><p class="agr-lead">Commission is paid when the customer\'s payment is received.</p></section>';
 }
 
-function agrSalesTabs(title, cls, deals, requested, password, status) {
+function agrSalesTabs(title, cls, deals, requested, password, status, base) {
   const active = agrSalesTab(requested, password != null);
   const tabs = [['deals', 'Transactions', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
+  const root = base || '/admin/deals';
   const href = function(id) {
     const q = new URLSearchParams();
     if (status) q.set('status', status);
     if (id !== 'deals') q.set('tab', id);
     const qs = q.toString();
-    return '/admin/deals' + (qs ? '?' + qs : '');
+    return root + (qs ? '?' + qs : '');
   };
   return '<div class="' + cls + ' agr-sales"><h1>' + agrEsc(title) + '</h1>'
     + '<div class="agr-sales-tabs" role="tablist" aria-label="Sales sections">'
@@ -940,15 +941,19 @@ function agrSalesTabs(title, cls, deals, requested, password, status) {
     + '</div>';
 }
 
-async function agrRepHome(env, who, msg, origin, requestedTab) {
-  const deals = await agrListDeals(env, who, '');
-  const commByDeal = await agrCommissionMap(env, who);
+async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
+  const ownOnly = !!(opts && opts.ownOnly);
+  const base = (opts && opts.base) || '/admin/deals';
+  const deals = await agrListDeals(env, who, '', ownOnly);
+  const commByDeal = await agrCommissionMap(env, who, ownOnly);
   const totals = agrCommissionTotals(deals, commByDeal);
+  const fromField = ownOnly ? '<input type="hidden" name="from" value="sales">' : '';
   const body = `
     ${agrTotalsTable(totals)}
     <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
     <h2>Send an agreement</h2>
     <form class="agr-form" method="post" action="/admin/deals/new">
+      ${fromField}
       <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name" required></label>
       <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email" required></label>
       <label class="wide"><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
@@ -970,7 +975,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab) {
   const isPasswordTab = agrSalesTab(requestedTab, true) === 'password';
   const passwordPanel = (isPasswordTab && msg ? '<p class="msg" role="status">' + agrEsc(msg) + '</p>' : '') + passwordBody;
   if (isPasswordTab) return agrAdminShell('Change password', 'deals', '<div class="agr-rep agr-sales" id="agr-panel-password" data-password-view>' + passwordPanel + '</div>', '');
-  return agrAdminShell('Sales', 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, ''), msg);
+  return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base), msg);
 }
 
 async function agreementsAdmin(req, env, url, p, who) {
@@ -998,6 +1003,11 @@ async function agreementsAdmin(req, env, url, p, who) {
     const headers = new Headers({ location: '/admin/deals?tab=password&msg=' + encodeURIComponent('Password saved.'), 'cache-control': 'no-store' });
     headers.append('set-cookie', cookieSet(session, SESSION_TTL));
     return new Response(null, { status: 303, headers });
+  }
+
+  if (p === '/admin/sales' && req.method === 'GET') {
+    if (!owner) return new Response('Not allowed', { status: 403, headers: adminHeaders() });
+    return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '', { ownOnly: true, base: '/admin/sales' });
   }
 
   if (p === '/admin/deals' && req.method === 'GET') {
@@ -1035,9 +1045,10 @@ async function agreementsAdmin(req, env, url, p, who) {
     let name = String(b.customer_name || '').trim().slice(0, 160);
     let business = String(b.business_name || '').trim().slice(0, 160);
     let email = String(b.customer_email || '').trim().toLowerCase().slice(0, 200);
+    const fromSales = owner && String(b.from || '') === 'sales';
     if (contactId) {
       const c = await env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(contactId).first();
-      if (!c) return new Response(null, { status: 303, headers: { location: (owner ? '/admin/deals/new' : '/admin/deals') + '?msg=' + encodeURIComponent('That customer was not found.') } });
+      if (!c) return new Response(null, { status: 303, headers: { location: (owner ? (fromSales ? '/admin/sales' : '/admin/deals/new') : '/admin/deals') + '?msg=' + encodeURIComponent('That customer was not found.') } });
       if (!owner) {
         const ownerEmail = String(c.owner_email || '').toLowerCase();
         if (ownerEmail && ownerEmail !== String(who.email || '').toLowerCase()) {
@@ -1050,7 +1061,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     }
     const plan = await agrPlan(env, String(b.plan_key || ''));
     if (!business) business = name;
-    const sendBack = owner ? '/admin/deals/new' : '/admin/deals';
+    const sendBack = owner ? (fromSales ? '/admin/sales' : '/admin/deals/new') : '/admin/deals';
     if (!plan || !name || !business || !agrEmailOk(email)) {
       return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the customer name, a valid email, and a plan.') } });
     }
@@ -1076,7 +1087,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     const mail = await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
     if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
     const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and send it to the customer.';
-    const next = owner ? '/admin/deals/' + dealId : '/admin/deals';
+    const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
   }
 
@@ -1113,6 +1124,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     const body = `<h1>${agrEsc(deal.customer_name)}</h1>
       <p class="agr-lead">${agrEsc(deal.business_name)}, ${agrEsc(deal.customer_email)}, ${agrEsc((AGR_PLANS[deal.plan_key] || {}).name || deal.plan_key)}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
       <div class="agr-actions">
+        ${owner ? '<a class="agr-btn sec" href="/admin/sales">Back to sales</a>' : ''}
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
         ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
       </div>
