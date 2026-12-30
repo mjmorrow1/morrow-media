@@ -159,10 +159,13 @@ const AGR_CSS = `
 .agr-rate-plans>div{border-top:1px solid var(--ink);padding-top:16px}
 .agr-rate-plans h3{font:600 18px/1.3 var(--sans);margin:0 0 12px}
 .agr-rate-plans p{margin:0 0 12px}
-.agr-rate-plans .agr-rate-price{font:500 28px/1.15 var(--sans);letter-spacing:-.03em}
+.agr-rate-plans .agr-rate-commission{margin-bottom:6px}
+.agr-rate-plans .agr-rate-commission span{display:block;font:500 14px/1.4 var(--sans);margin-bottom:2px}
+.agr-rate-plans .agr-rate-commission strong{display:block;font:500 36px/1.15 var(--sans);letter-spacing:-.03em}
+.agr-rate-plans .agr-rate-price{font:400 14px/1.5 var(--sans);color:var(--muted)}
 .agr-rate-plans ul{margin:16px 0 0;padding:16px 0 0 22px;border-top:1px solid var(--line)}
 .agr-rate-plans li{margin:0 0 8px}
-@media(max-width:720px){.agr-rate-plans{grid-template-columns:1fr;gap:28px}.agr-sales-tabs{gap:0 18px}.agr-rate-plans .agr-rate-price{font-size:24px}}
+@media(max-width:720px){.agr-rate-plans{grid-template-columns:1fr;gap:28px}.agr-sales-tabs{gap:0 18px}.agr-rate-plans .agr-rate-commission strong{font-size:32px}}
 
 @media(max-width:720px){
 .agr-rate-table{display:block;min-width:0}
@@ -910,7 +913,7 @@ function agrCommissionRateHtml() {
     + '</tbody></table></div></section>'
     + '<section class="agr-rate-section" aria-labelledby="agr-website-plans"><h2 id="agr-website-plans">Website Plans</h2>'
     + '<p class="agr-lead">Each plan has its own Account Executive commission.</p><div class="agr-rate-plans">'
-    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-price">' + agrEsc(p.price) + '</p><p>AE commission: <strong>' + agrEsc(p.commission) + '</strong></p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
+    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-commission"><span>AE commission</span><strong>' + agrEsc(p.commission) + '</strong></p><p class="agr-rate-price">' + agrEsc(p.price) + '</p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
     + '</div><p class="agr-lead">Commission is paid when the customer\'s payment is received.</p></section>';
 }
 
