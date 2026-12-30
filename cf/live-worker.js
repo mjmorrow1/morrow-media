@@ -11972,8 +11972,26 @@ async function crmLeadsOnScheduled(env) {
   try { await crmSeqTick(env); } catch (err) { console.log('sequence tick failed', err && err.message); }
 }
 
+function adminCrashPage() {
+  return new Response(adminDoc('Admin error', '<div class="login"><div class="box"><h1>This page could not be loaded</h1><p>Try again. If a signing link was already created, open Sales or Deals and copy the link from there.</p><p class="foot"><a href="/admin">Back to admin</a></p></div></div>'), { status: 500, headers: adminHeaders() });
+}
 export default {
   async fetch(req, env, ctx) {
+    try {
+      return await workerFetch(req, env, ctx);
+    } catch (err) {
+      console.error('worker fetch failed', err && err.stack ? err.stack : err);
+      let path = '';
+      try { path = new URL(req.url).pathname; } catch (_) {}
+      if (path === '/admin' || path.startsWith('/admin/')) return adminCrashPage();
+      return new Response('Something went wrong. Try again.', { status: 500, headers: { 'cache-control': 'no-store' } });
+    }
+  },
+  async scheduled(event, env, ctx) {
+    await crmOnScheduled(event, env);
+  },
+};
+async function workerFetch(req, env, ctx) {
     const url = new URL(req.url);
     // 301/308 morrowmediagroup.com (apex + www) to https://sbridgemedia.com, keeping path + query.
     // Exemptions: /cal/<token>.ics (calendar clients often skip redirects) and /api/* (form POSTs, webhooks).
@@ -12018,8 +12036,4 @@ export default {
     }
     if (!p.startsWith('/_pages/') && !p.startsWith('/__')) { let k = url.pathname; try { k = decodeURIComponent(k); } catch {} const r = await asset(env, req, k, 200, ctx); if (r) return r; }
     return page(env, req, '/_pages/404.html', 404, ctx);
-  },
-  async scheduled(event, env, ctx) {
-    await crmOnScheduled(event, env);
-  },
-};
+}

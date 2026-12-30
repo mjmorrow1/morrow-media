@@ -718,6 +718,15 @@ async function agrSendViaPostmark(env, msg) {
 }
 
 async function agrSendEmail(env, to, subject, text, pdfBytes, filename) {
+  try {
+    return await agrSendEmailInner(env, to, subject, text, pdfBytes, filename);
+  } catch (err) {
+    const error = agrMailError(err);
+    console.error('agreement email failed', to, error);
+    return { ok: false, error };
+  }
+}
+async function agrSendEmailInner(env, to, subject, text, pdfBytes, filename) {
   const msg = agrMailMessage(to, subject, text, pdfBytes, filename);
   const errors = [];
   const bindings = [];
@@ -862,9 +871,19 @@ async function agrSendCountersignMail(env, deal, origin) {
     if (row.signed_at) continue;
     const link = await agrCountersignLink(env, row, origin);
     if (!link) continue;
-    const mail = await agrSendEmail(env, row.email, 'Please countersign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + row.name + ',\n\nA Vendor Creator Agreement for ' + deal.business_name + ' needs your signature as ' + row.name + ', Member.\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + row.token_expires_at + ' UTC.\n\nSouthBridge Media');
-    if (!mail.ok) await agrEvent(env, deal.id, 'email_failed', row.name + ' countersign email failed: ' + mail.error, row.email);
-    else await agrEvent(env, deal.id, 'countersign_sent', 'Countersign link sent to ' + row.email + '.', row.email);
+    let mail = { ok: false, error: 'Countersign email failed.' };
+    try {
+      mail = await agrSendEmail(env, row.email, 'Please countersign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + row.name + ',\n\nA Vendor Creator Agreement for ' + deal.business_name + ' needs your signature as ' + row.name + ', Member.\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + row.token_expires_at + ' UTC.\n\nSouthBridge Media');
+    } catch (err) {
+      mail = { ok: false, error: agrMailError(err) };
+      console.error('agreement email failed', row.email, mail.error);
+    }
+    try {
+      if (!mail.ok) await agrEvent(env, deal.id, 'email_failed', row.name + ' countersign email failed: ' + mail.error, row.email);
+      else await agrEvent(env, deal.id, 'countersign_sent', 'Countersign link sent to ' + row.email + '.', row.email);
+    } catch (err) {
+      console.error('agreement email log failed', row.email, agrMailError(err));
+    }
   }
 }
 async function agrFinalizeVendor(env, deal, plan) {
@@ -1294,7 +1313,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     const contacts = (await env.DB.prepare('SELECT id, name, company, email FROM contacts ORDER BY name COLLATE NOCASE LIMIT 300').all()).results || [];
     const opts = contacts.map((c) => `<option value="${c.id}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
-    const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. The customer receives a signing link by email. The link expires and cannot be guessed.</p>
+    const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. After sending, copy the signing link and share it. The link expires and cannot be guessed.</p>
       <form class="agr-form" method="post" action="/admin/deals/new">
         ${agrSendFieldsHtml(false)}
         <label class="wide"><span>Existing customer</span><select name="contact_id"><option value="">Create a new customer</option>${opts}</select></label>
@@ -1337,10 +1356,27 @@ async function agreementsAdmin(req, env, url, p, who) {
       return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the customer name, a valid email, and a plan.') } });
     }
     if (!contactId) {
-      const now = agrNow();
-      const ins = await env.DB.prepare('INSERT INTO contacts (name, company, email, phone, social, type, stage, source, owner_email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(name, business, email, phone || null, handle || null, 'brand', 'proposal', 'agreement', String(who.email || '').toLowerCase(), now, now).run();
-      contactId = ins.meta.last_row_id;
+      const existing = await env.DB.prepare('SELECT id, owner_email FROM contacts WHERE email = ?').bind(email).first();
+      if (existing) {
+        if (!owner) {
+          const ownerEmail = String(existing.owner_email || '').toLowerCase();
+          if (ownerEmail && ownerEmail !== String(who.email || '').toLowerCase()) {
+            return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('You can use only customers assigned to you.') } });
+          }
+        }
+        contactId = existing.id;
+      } else {
+        const now = agrNow();
+        try {
+          const ins = await env.DB.prepare('INSERT INTO contacts (name, company, email, phone, social, type, stage, source, owner_email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+            .bind(name, business, email, phone || null, handle || null, 'brand', 'proposal', 'agreement', String(who.email || '').toLowerCase(), now, now).run();
+          contactId = ins.meta.last_row_id;
+        } catch (err) {
+          const raced = await env.DB.prepare('SELECT id FROM contacts WHERE email = ?').bind(email).first();
+          if (!raced) throw err;
+          contactId = raced.id;
+        }
+      }
     }
     const token = agrToken();
     const tokenHash = await agrSha256(token);
@@ -1355,12 +1391,22 @@ async function agreementsAdmin(req, env, url, p, who) {
     await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
     const origin = usersOrigin(url);
     const link = origin + '/agreement/' + token;
-    const mail = vendor
-      ? await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
-      : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
-    if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
-    if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
-    const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and send it to the customer.';
+    let mail = { ok: false, error: 'Email did not send.' };
+    try {
+      mail = vendor
+        ? await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
+        : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
+    } catch (err) {
+      mail = { ok: false, error: agrMailError(err) };
+      console.error('agreement email failed', email, mail.error);
+    }
+    try {
+      if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
+      if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
+    } catch (err) {
+      console.error('agreement follow-up failed', dealId, agrMailError(err));
+    }
+    const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and share it.';
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
   }

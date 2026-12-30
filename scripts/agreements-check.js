@@ -773,6 +773,97 @@ async function signStripe(secret, payload) {
 
   server4.close();
   server5.close();
+
+  const db6 = new Database(':memory:');
+  db6.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db6.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db6.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  db6.prepare(`INSERT INTO contacts (name, company, email, type, stage, source, created_at, updated_at) VALUES ('Existing Adam', 'Adam Brand', 'adam@sbridgemedia.com', 'brand', 'lead', 'manual', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z')`).run();
+  const emails6 = [];
+  let boom = false;
+  const allowed = new Set(['matt@sbridgemedia.com', 'adam@sbridgemedia.com']);
+  const env6 = {
+    DB: {
+      prepare(sql) {
+        if (boom) throw new Error('forced admin failure');
+        return d1(db6).prepare(sql);
+      },
+      batch(list) { return d1(db6).batch(list); },
+    },
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: {
+      async send(msg) {
+        const to = String(msg.to || '').toLowerCase();
+        if (!allowed.has(to)) {
+          const err = new Error('destination address not allowed');
+          err.code = 'E_RECIPIENT_NOT_ALLOWED';
+          throw err;
+        }
+        emails6.push(msg);
+        return { messageId: 'msg_' + emails6.length };
+      },
+    },
+  };
+  const W6 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?crash=' + Date.now())).default;
+  let port6 = 0;
+  const server6 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.16' };
+    const r = await W6.fetch(new Request('http://127.0.0.1:' + port6 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env6, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server6.listen(0, '127.0.0.1', resolve));
+  port6 = server6.address().port;
+  const base6 = 'http://127.0.0.1:' + port6;
+  const login6 = await fetch(base6 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base6 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie6 = (login6.headers.getSetCookie ? login6.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const form6 = await (await fetch(base6 + '/admin/deals/new', { headers: { cookie: cookie6 } })).text();
+  assert(form6.includes('After sending, copy the signing link and share it.'), 'send form still says the customer receives the signing link by email');
+  assert(!form6.includes('The customer receives a signing link by email'), 'old send form helper text is still present');
+  const dupSend = await fetch(base6 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base6, cookie: cookie6 },
+    body: 'plan_key=vendor&creator_name=adamCreator&brand_name=adam_Creator&social_handle=adamCreator&creator_email=adam%40sbridgemedia.com&creator_phone=19083435744',
+    redirect: 'manual',
+  });
+  assert(dupSend.status === 303, 'duplicate contact email crashed the send: ' + dupSend.status);
+  const dupDeal = db6.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('adam@sbridgemedia.com');
+  assert(dupDeal && dupDeal.contact_id, 'duplicate contact email did not save the deal');
+  assert(emails6.some((msg) => String(msg.to).includes('adam@sbridgemedia.com')), 'allowed destination adam@ did not receive mail');
+  assert(emails6.some((msg) => String(msg.to).includes('matt@sbridgemedia.com')), 'allowed destination matt@ did not receive mail');
+  const otherSend = await fetch(base6 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base6, cookie: cookie6 },
+    body: 'from=sales&plan_key=vendor&creator_name=Casey+Ng&brand_name=Ng+Studio&social_handle=ngstudio&creator_email=casey%40example.com&creator_phone=727-555-0199',
+    redirect: 'manual',
+  });
+  assert(otherSend.status === 303, 'customer email failure crashed the send: ' + otherSend.status);
+  assert(decodeURIComponent(otherSend.headers.get('location') || '').includes('email did not send'), 'customer email failure did not ask the sender to copy the link');
+  const otherDeal = db6.prepare('SELECT id FROM agreement_deals WHERE customer_email = ?').get('casey@example.com');
+  const sales6 = await (await fetch(base6 + '/admin/sales', { headers: { cookie: cookie6 } })).text();
+  assert(otherDeal && sales6.includes('data-copy="sign-link-' + otherDeal.id + '"'), 'failed customer email did not leave a copyable signing link');
+  boom = true;
+  const crash = await fetch(base6 + '/admin/deals', { headers: { cookie: cookie6 } });
+  const crashHtml = await crash.text();
+  assert(crash.status === 500 && crashHtml.includes('This page could not be loaded'), 'admin exception did not return the friendly 500 page: ' + crash.status);
+  boom = false;
+  server6.close();
+
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);
