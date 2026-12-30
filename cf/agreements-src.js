@@ -31,6 +31,16 @@ const AGR_PLANS = {
     lookup_setup: 'sbm_full_setup',
     lookup_monthly: 'sbm_full_monthly',
   },
+  premier: {
+    key: 'premier',
+    name: 'Premier Suite',
+    setup_cents: 199900,
+    monthly_cents: 49900,
+    commission_cents: 100000,
+    includes: 'Everything in the Full Business Suite, up to 15 website pages, up to 10 included business email accounts, a professional photo shoot at the business at launch, up to 10 website modifications per month handled first, an online booking button connected to the owner\'s booking tool, a brand kit with logo refresh, colors, and matching social media and Google cover images, continued SEO (Search Engine Optimization), and a quarterly business strategy and growth call.',
+    lookup_setup: 'sbm_premier_setup',
+    lookup_monthly: 'sbm_premier_monthly',
+  },
 };
 const AGR_CONSENT = 'I agree to do business electronically with SouthBridge Media. I consent under the federal ESIGN Act and the Florida Uniform Electronic Transactions Act (UETA) to receive this agreement and related records electronically, and I understand that typing my full legal name is my electronic signature.';
 const AGR_TEMPLATE_TITLE = 'Website Services Agreement';
@@ -52,10 +62,12 @@ Base Plan: $399 setup and $99 per month. The Base Plan includes website design, 
 
 Full Business Suite: $799 setup and $299 per month. The Full Business Suite includes everything in the Base Plan, up to 5 business email accounts, a full backend admin screen with data and analytics, and Google Business Profile setup plus ongoing management. Each email seat above 5 is $15 per month.
 
+Premier Suite: $1,999 setup and $499 per month. The Premier Suite includes everything in the Full Business Suite, up to 15 website pages, up to 10 included business email accounts, a professional photo shoot at the business at launch, up to 10 website modifications per month handled first, an online booking button connected to the owner's booking tool, a brand kit with logo refresh, colors, and matching social media and Google cover images, continued SEO (Search Engine Optimization), and a quarterly business strategy and growth call.
+
 The plan filled in from the admin form for this agreement is {{plan_name}}. Included services for that plan: {{includes}}
 
 3. Scope
-SouthBridge Media LLC will design, build, host, and maintain the website for the selected plan. For the Full Business Suite, SouthBridge Media LLC will also provide business email for up to 5 accounts, plus any extra seats Client orders.
+SouthBridge Media LLC will design, build, host, and maintain the website for the selected plan. For the Full Business Suite, SouthBridge Media LLC will also provide business email for up to 5 accounts, plus any extra seats Client orders. For the Premier Suite, SouthBridge Media LLC will also provide business email for up to 10 accounts and the other Premier Suite services in this agreement.
 
 4. Client responsibilities
 Client will provide content, logos, and other materials needed for the site. Client will review and approve work in a reasonable time. Client will give accurate business, billing, and contact information and will keep that information current.
@@ -189,6 +201,20 @@ const AGR_CSS = `
 .agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font:500 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .agr-actions a.sec,.agr-btn.sec{background:#fff;color:var(--ink)}
 .agr-btn:disabled{opacity:.45;cursor:not-allowed}
+.agr-sign{--header-cta-bg:#F0D24A;--header-cta-ink:#143028;--header-cta-hover:#D4B63A;--header-cta-hover-border:#C9AB30}
+.agr-sign .header-cta,.agr-sign #agr-next,.agr-sign #agr-adopt-btn{background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg);border-radius:999px}
+.agr-sign .header-cta:hover,.agr-sign #agr-next:hover,.agr-sign #agr-adopt-btn:hover{background:var(--header-cta-hover);color:var(--header-cta-ink);border-color:var(--header-cta-hover-border)}
+.agr-focus .agr-sign .header-cta:focus-visible,.agr-focus .agr-sign #agr-next:focus-visible,.agr-focus .agr-sign #agr-adopt-btn:focus-visible{outline:2px solid var(--header-cta-ink);outline-offset:3px}
+.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled{opacity:1;background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg)}
+.agr-sign #agr-count.ready{color:#176b3a;font-weight:600}
+.agr-sign #agr-finish.ready{background:#176b3a;color:#fff;border-color:#176b3a;opacity:1}
+.agr-sign #agr-finish.signing:disabled{opacity:1;background:#176b3a;color:#fff;border-color:#176b3a;cursor:wait}
+.agr-signing{margin-top:10px}
+.agr-signing[hidden]{display:none}
+.agr-signing-bar{height:8px;border-radius:999px;background:#d7d1c6;border:1px solid #b7b1a6;overflow:hidden}
+.agr-signing-bar::before{content:"";display:block;height:100%;width:42%;border-radius:999px;background:#176b3a;animation:agr-signing-slide 1.1s linear infinite}
+.agr-signing p{margin:8px 0 0;color:var(--ink);font:400 14px/1.4 var(--sans)}
+@keyframes agr-signing-slide{from{transform:translateX(-10%)}to{transform:translateX(250%)}}
 .agr-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;max-width:720px}
 .agr-form .wide{grid-column:1/-1}
 .agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
@@ -353,14 +379,23 @@ const AGR_JS = `
     showPreview(signPreview, drawnSign, name);
     showPreview(initPreview, drawnInit, currentInitials());
   }
+  var signing = false;
   function refresh(){
     var required = tags.length;
     var complete = tags.filter(function(tag){ return done[tag.getAttribute('data-spot')]; }).length;
-    if (count) count.textContent = complete + ' of ' + required + ' required';
+    var tagsDone = required > 0 && complete === required;
+    if (count) {
+      count.textContent = tagsDone ? ('✓ ' + complete + ' of ' + required + ' required') : (complete + ' of ' + required + ' required');
+      count.classList.toggle('ready', tagsDone);
+    }
     if (spotsField) spotsField.value = Object.keys(done).join(',');
     if (initialsField) initialsField.value = currentInitials();
-    var ready = adopted && complete === required && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2 && currentInitials().length >= 2;
-    if (finish) finish.disabled = !ready;
+    var ready = adopted && tagsDone && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2 && currentInitials().length >= 2;
+    if (finish && !signing) {
+      finish.disabled = !ready;
+      finish.classList.toggle('ready', ready);
+      finish.textContent = 'Sign';
+    }
     refreshPreview();
   }
   function apply(tag){
@@ -433,8 +468,20 @@ const AGR_JS = `
   if (initialsInput) initialsInput.addEventListener('input', function(){ initialsInput.dataset.touched = '1'; adopted = false; if (adoptedField) adoptedField.value = ''; refresh(); });
   if (consent) consent.addEventListener('change', refresh);
   form.addEventListener('submit', function(e){
+    if (signing) { e.preventDefault(); return; }
     refresh();
-    if (finish && finish.disabled) e.preventDefault();
+    if (finish && finish.disabled) { e.preventDefault(); return; }
+    signing = true;
+    if (finish) {
+      finish.disabled = true;
+      finish.classList.add('ready', 'signing');
+      finish.textContent = 'Signing...';
+      finish.setAttribute('aria-busy', 'true');
+    }
+    var box = document.getElementById('agr-signing');
+    if (box) box.hidden = false;
+    var status = document.getElementById('agr-signing-status');
+    if (status) status.textContent = 'Saving your signed agreement, this can take a few seconds.';
   });
   refresh();
   if (nameInput) nameInput.focus();
@@ -637,11 +684,11 @@ async function agrEnsure(env) {
     `CREATE TABLE IF NOT EXISTS agreement_countersigns (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, sign_token_enc TEXT, signer_name TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, initials_json TEXT, initials_png TEXT, created_at TEXT, UNIQUE(deal_id, role))`,
   ];
   for (const s of sql) await env.DB.prepare(s).run();
-  await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '60000', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
+  await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '60000', ?), ('base_commission_cents', '30000', ?), ('premier_commission_cents', '100000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow(), agrNow()).run();
   const tpl = await env.DB.prepare(`SELECT id, body, updated_by FROM agreement_templates WHERE slug = 'website-plan'`).first();
   if (!tpl) {
     await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('website-plan', ?, ?, 'system', ?)`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
-  } else if (String(tpl.updated_by || '') === 'system' && String(tpl.body || '').includes('DRAFT. Pending legal review')) {
+  } else if (String(tpl.updated_by || '') === 'system' && (String(tpl.body || '').includes('DRAFT. Pending legal review') || !String(tpl.body || '').includes('Premier Suite'))) {
     await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_at = ? WHERE slug = 'website-plan'`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
   }
   try {
@@ -686,6 +733,10 @@ async function agrPlan(env, key) {
   if (key === 'full') {
     const n = Number(await agrSetting(env, 'full_commission_cents', '60000'));
     return { ...plan, commission_cents: Number.isFinite(n) && n > 0 ? Math.round(n) : 0 };
+  }
+  if (key === 'premier') {
+    const n = Number(await agrSetting(env, 'premier_commission_cents', '100000'));
+    return { ...plan, commission_cents: Number.isFinite(n) && n > 0 ? Math.round(n) : 100000 };
   }
   const n = Number(await agrSetting(env, 'base_commission_cents', '30000'));
   return { ...plan, commission_cents: Number.isFinite(n) && n >= 0 ? Math.round(n) : 30000 };
@@ -891,7 +942,7 @@ async function agrTemplate(env, deal) {
   return env.DB.prepare('SELECT * FROM agreement_templates WHERE slug = ?').bind(slug).first();
 }
 function agrKindOptions() {
-  return '<option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option><option value="vendor">Vendor Creator Agreement</option>';
+  return '<option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option><option value="premier">Premier Suite, $1,999 setup + $499/mo</option><option value="vendor">Vendor Creator Agreement</option>';
 }
 async function agrRecentSend(env, email, planKey, repEmail) {
   const since = new Date(Date.now() - 60000).toISOString();
@@ -2142,7 +2193,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
   if (p === '/admin/agreements/settings' && req.method === 'GET') {
     const full = await agrSetting(env, 'full_commission_cents', '60000');
     const dollars = (Number(full || 0) / 100).toFixed(2);
-    const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission defaults to $600. Commission is paid when the money is received.</p>
+    const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission defaults to $600. Premier Suite commission stays $1,000. Commission is paid when the money is received.</p>
       <form class="agr-form" method="post" action="/admin/agreements/settings">
         <label><span>Full Business Suite commission (USD)</span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal"></label>
         <div class="wide"><button class="agr-btn" type="submit">Save settings</button></div>
@@ -2216,9 +2267,13 @@ async function agreementsPublic(req, env, url, p) {
         <div class="agr-guide">
           <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
           <div class="agr-guide-bar">
-            <button class="agr-btn sec" type="button" id="agr-next">Next</button>
+            <button class="agr-btn sec header-cta" type="button" id="agr-next">Next</button>
             <p id="agr-count" aria-live="polite">0 of ${requiredCount} required</p>
             <button class="agr-btn" type="submit" id="agr-finish" disabled>Sign</button>
+          </div>
+          <div class="agr-signing" id="agr-signing" hidden>
+            <div class="agr-signing-bar" role="progressbar" aria-label="Saving your signed agreement" aria-valuetext="Saving"></div>
+            <p id="agr-signing-status" aria-live="assertive">Saving your signed agreement, this can take a few seconds.</p>
           </div>
         </div>
         <section class="agr-adopt" id="agr-adopt" aria-labelledby="agr-adopt-title">
@@ -2233,7 +2288,7 @@ async function agreementsPublic(req, env, url, p) {
           <p><button class="agr-btn sec" type="button" id="agr-draw-init">Draw initials instead</button></p>
           <canvas id="agr-init-pad" class="agr-pad agr-init-pad" width="320" height="120" tabindex="0" hidden aria-label="Draw your initials"></canvas>
           <p class="agr-draw-actions" id="agr-clear-init-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear-init">Clear initials drawing</button></p>
-          <p><button class="agr-btn" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
+          <p><button class="agr-btn header-cta" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
         </section>
         <input type="hidden" name="signature" id="agr-signature" value="">
         <input type="hidden" name="initials_image" id="agr-initials-image" value="">

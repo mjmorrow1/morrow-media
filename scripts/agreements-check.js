@@ -142,6 +142,8 @@ async function signStripe(secret, payload) {
   assert(pageHtml.includes('Jordan Lee'), 'signing page missing customer name');
   assert(pageHtml.includes('ESIGN'), 'signing page missing ESIGN consent');
   assert(pageHtml.includes('aria-label="Sign here, client"') && pageHtml.includes('aria-label="Initial here, page 1"') && pageHtml.includes('Adopt your signature') && pageHtml.includes('0 of 2 required'), 'plan signing page missing the adopt step or client sign and initial tags');
+  assert(pageHtml.includes('id="agr-next"') && pageHtml.includes('header-cta') && pageHtml.includes('--header-cta-bg:#F0D24A') && pageHtml.includes('id="agr-adopt-btn"'), 'signing page missing the yellow Work with us button style');
+  assert(pageHtml.includes('id="agr-signing"') && pageHtml.includes('Saving your signed agreement, this can take a few seconds.') && pageHtml.includes('Signing...'), 'signing page missing the Signing progress state');
 
   const noConsent = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
@@ -219,6 +221,49 @@ async function signStripe(secret, payload) {
   const dealsPage = await fetch(base + '/admin/deals', { headers: { cookie } });
   const dealsHtml = await dealsPage.text();
   assert(dealsHtml.includes('Stripe connected'), 'admin did not show Stripe connected while secrets were set');
+  const ownerNewHtml = await (await fetch(base + '/admin/deals/new', { headers: { cookie } })).text();
+  assert(ownerNewHtml.includes('value="premier"') && ownerNewHtml.includes('Premier Suite, $1,999 setup + $499/mo'), 'owner send form missing Premier Suite');
+  db.prepare(`DELETE FROM agreement_templates WHERE slug = 'website-plan'`).run();
+
+  const ownerPremierSend = await fetch(base + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
+    body: 'customer_name=Premier+Owner&business_name=Premier+Studio&customer_email=premier-owner%40example.com&plan_key=premier',
+    redirect: 'manual',
+  });
+  assert(ownerPremierSend.status === 303, 'owner Premier Suite send failed: ' + ownerPremierSend.status);
+  const ownerPremierDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('premier-owner@example.com');
+  assert(ownerPremierDeal && ownerPremierDeal.plan_key === 'premier' && ownerPremierDeal.setup_cents === 199900 && ownerPremierDeal.monthly_cents === 49900 && ownerPremierDeal.commission_cents === 100000, 'owner Premier Suite deal was not stored with the $1,000 commission');
+  const ownerPremierMail = emails.find((msg) => String(msg.to || '').includes('premier-owner@example.com'));
+  const ownerPremierToken = String(ownerPremierMail && ownerPremierMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  assert(ownerPremierToken, 'Premier Suite signing email missing token');
+  const ownerPremierPage = await (await fetch(base + '/agreement/' + ownerPremierToken[1])).text();
+  assert(ownerPremierPage.includes('Premier Suite') && ownerPremierPage.includes('$1,999') && ownerPremierPage.includes('quarterly business strategy and growth call'), 'Premier Suite signing page missing the plan description');
+  const ownerPremierSigned = await fetch(base + '/agreement/' + ownerPremierToken[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
+    body: signBody('Premier Owner', 'init1,sign', 'PO'),
+    redirect: 'manual',
+  });
+  assert(ownerPremierSigned.status === 303 && String(ownerPremierSigned.headers.get('location') || '').includes('/pay'), 'Premier Suite sign did not continue to payment');
+  const premierCallsBefore = stripeCalls.length;
+  const ownerPremierPay = await fetch(base + '/agreement/' + ownerPremierToken[1] + '/pay', { redirect: 'manual' });
+  assert(ownerPremierPay.status === 303 && String(ownerPremierPay.headers.get('location') || '').includes('checkout.stripe.com'), 'Premier Suite payment did not start Stripe Checkout: ' + ownerPremierPay.status + ' ' + ownerPremierPay.headers.get('location'));
+  const premierStripe = stripeCalls.slice(premierCallsBefore).map((call) => String(call.url) + ' ' + String(call.opts && call.opts.body || '')).join('\n');
+  assert(premierStripe.includes('sbm_premier_setup') && premierStripe.includes('sbm_premier_monthly'), 'Premier Suite checkout did not use the Premier Stripe prices');
+  const ownerPremierPaidPayload = JSON.stringify({
+    id: 'evt_paid_premier',
+    type: 'invoice.paid',
+    data: { object: { id: 'in_premier', object: 'invoice', metadata: { deal_id: String(ownerPremierDeal.id) }, subscription: 'sub_premier' } },
+  });
+  const ownerPremierPaid = await fetch(base + '/api/stripe/webhook', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'stripe-signature': await signStripe(env.STRIPE_WEBHOOK_SECRET, ownerPremierPaidPayload) },
+    body: ownerPremierPaidPayload,
+  });
+  assert(ownerPremierPaid.status === 200, 'Premier Suite invoice.paid webhook failed');
+  const ownerPremierComm = db.prepare('SELECT * FROM agreement_commissions WHERE deal_id = ?').get(ownerPremierDeal.id);
+  assert(ownerPremierComm && ownerPremierComm.amount_cents === 100000 && ownerPremierComm.status === 'owed', 'Premier Suite commission was not created as $1,000 owed');
 
   server.close();
 
@@ -414,7 +459,8 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Premier Suite') && salesHtml.includes('Sales member commission: <strong>$1,000</strong>') && salesHtml.includes('Quarterly business strategy and growth call'), 'rep screen missing the Premier Suite card');
   assert(salesHtml.indexOf('Our websites and digital services') < salesHtml.indexOf('Creator Signing Rates'), 'plan cards are not above the creator signing rates');
   assert(salesHtml.includes('Exclusive signing rate') && salesHtml.includes('Vendor signing rate') && !salesHtml.toLowerCase().includes('bonus'), 'creator pay is not labeled as a signing rate');
-  assert(!salesHtml.includes('value="premier"') && !salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen added Premier to sending or used the wrong commission label');
+  assert(salesHtml.includes('value="premier"') && salesHtml.includes('Premier Suite, $1,999 setup + $499/mo'), 'rep send form missing Premier Suite');
+  assert(!salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen used the wrong commission label');
   const passwordPage = await (await fetch(base3 + '/admin/deals?tab=password', { headers: { cookie: repCookie } })).text();
   assert(passwordPage.includes('action="/admin/deals/password"'), 'rep password screen missing password form');
   assert(!salesHtml.includes('Base Plan commission is $300'), 'rep screen still shows the removed introductory paragraph');
@@ -521,6 +567,15 @@ async function signStripe(secret, payload) {
 
   const fullDeal3 = db3.prepare('SELECT commission_cents FROM agreement_deals WHERE customer_email = ?').get('drew@example.com');
   assert(fullDeal3 && fullDeal3.commission_cents === 60000, 'Full Business Suite commission is not $600');
+  const premierSend = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: blairCookie },
+    body: 'customer_name=Premier+Client&business_name=Premier+Co&customer_email=premier%40example.com&plan_key=premier',
+    redirect: 'manual',
+  });
+  assert(premierSend.status === 303, 'Premier Suite send failed: ' + premierSend.status);
+  const premierDeal = db3.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('premier@example.com');
+  assert(premierDeal && premierDeal.plan_key === 'premier' && premierDeal.setup_cents === 199900 && premierDeal.monthly_cents === 49900 && premierDeal.commission_cents === 100000, 'Premier Suite deal was not stored with the $1,000 commission');
 
   const ownerDeals = await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } });
   const ownerHtml = await ownerDeals.text();
@@ -541,7 +596,7 @@ async function signStripe(secret, payload) {
   assert(ownerSalesHtml.includes('Your agreements'), 'owner sales screen missing agreement status list');
   assert(ownerSalesHtml.includes('>Transactions</a>') && ownerSalesHtml.includes('href="/admin/sales?tab=commission-rate"'), 'owner sales screen missing Transactions or Commission Rate tabs');
   assert(ownerSalesHtml.includes('Creator Signing Rates') && ownerSalesHtml.includes('Premier Suite') && ownerSalesHtml.indexOf('Our websites and digital services') < ownerSalesHtml.indexOf('Creator Signing Rates'), 'owner sales screen missing Commission Rate content');
-  assert(!ownerSalesHtml.includes('value="premier"'), 'owner sales form added Premier before it was requested');
+  assert(ownerSalesHtml.includes('value="premier"') && ownerSalesHtml.includes('Premier Suite, $1,999 setup + $499/mo'), 'owner sales form missing Premier Suite');
   assert(ownerSalesHtml.includes('>Users<') && ownerSalesHtml.includes('Setup guide') && ownerSalesHtml.includes('>CRM<'), 'owner sales screen lost owner navigation');
   assert(!ownerSalesHtml.includes('Commission by Sales Representative'), 'owner sales screen showed the all-reps summary');
   const ownerSalesDeals = ownerSalesHtml.slice(ownerSalesHtml.indexOf('Your agreements'));
@@ -615,9 +670,11 @@ async function signStripe(secret, payload) {
   assert(vendorPage.includes('aria-label="Initial here, page 1"') && vendorPage.includes('aria-label="Sign here, creator"'), 'creator signing page missing yellow initial or sign tags');
   assert(vendorPage.includes('SouthBridge initials:') && vendorPage.includes('aria-label="Initial here, page 1, Matthew Morrow, waiting"'), 'creator signing page missing SouthBridge initials spots');
   assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('0 of 4 required') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step, required counter, or disabled Sign button');
+  assert(vendorPage.includes('header-cta') && vendorPage.includes('id="agr-signing"') && vendorPage.includes('Saving your signed agreement'), 'creator signing page missing yellow actions or Signing progress');
   const mattPage = await (await fetch(base3 + '/agreement/' + mattToken[1])).text();
   assert(mattPage.includes('aria-label="Sign here, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, waiting"'), 'Matt countersign page did not show his sign and initial tags and grey creator initials');
   assert(!mattPage.includes('aria-label="Sign here, creator"'), 'Matt countersign page showed the creator sign tag as his action');
+  assert(mattPage.includes('header-cta') && mattPage.includes('id="agr-signing"') && mattPage.includes('id="agr-adopt-btn"'), 'Matt countersign page missing yellow actions or Signing progress');
   assert(!vendorPage.includes('Continue to payment'), 'unsigned vendor page offered payment');
   const vendorMissingSpots = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
     method: 'POST',

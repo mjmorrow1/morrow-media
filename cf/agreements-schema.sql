@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS agreement_settings (
 INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES
   ('full_commission_cents', '60000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   ('base_commission_cents', '30000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  ('premier_commission_cents', '100000', strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
   ('sign_ttl_hours', '336', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'));
 
 CREATE TABLE IF NOT EXISTS agreement_templates (
