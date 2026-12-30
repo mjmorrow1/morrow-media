@@ -183,3 +183,16 @@ CREATE INDEX IF NOT EXISTS agreement_template_fields_tpl ON agreement_template_f
 ALTER TABLE agreement_deals ADD COLUMN doc_template_id INTEGER;
 ALTER TABLE agreement_deals ADD COLUMN doc_snapshot_json TEXT;
 ALTER TABLE agreement_deals ADD COLUMN field_values_json TEXT;
+
+-- Stripe Connect payout accounts for sales reps. Apply once.
+CREATE TABLE IF NOT EXISTS admin_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  pass_hash TEXT,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT
+);
+ALTER TABLE admin_users ADD COLUMN stripe_connect_account_id TEXT;
+ALTER TABLE admin_users ADD COLUMN stripe_payout_status TEXT;
+ALTER TABLE agreement_commissions ADD COLUMN stripe_transfer_id TEXT;

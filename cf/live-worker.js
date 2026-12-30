@@ -963,7 +963,7 @@ async function admin(req, env, url, p, ctx) {
     if (p === '/admin' && (req.method === 'GET' || req.method === 'HEAD')) {
       return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     }
-    const dealPath = p === '/admin/deals' || p.startsWith('/admin/deals/');
+    const dealPath = p === '/admin/deals' || p.startsWith('/admin/deals/') || p.startsWith('/admin/payouts/');
     if (!dealPath) {
       if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
       return new Response('Not allowed', { status: 403, headers: adminHeaders() });
@@ -985,7 +985,7 @@ async function admin(req, env, url, p, ctx) {
     if (isApi) return adminJson({ ok: false, error: 'Forbidden' }, 403);
     return new Response(adminDoc('Not allowed', `<div class="login"><div class="box"><h1>Not allowed</h1><p>The invoices permission is required to manage jobs and invoices.</p><p class="foot"><a href="/admin">← Dashboard</a></p></div></div>`), { status: 403, headers: adminHeaders() });
   }
-  const agrScreen = p === '/admin/sales' || p === '/admin/deals' || p.startsWith('/admin/deals/') || p === '/admin/commissions' || p.startsWith('/admin/commissions/') || p.startsWith('/admin/agreements/');
+  const agrScreen = p === '/admin/sales' || p === '/admin/deals' || p.startsWith('/admin/deals/') || p === '/admin/commissions' || p.startsWith('/admin/commissions/') || p.startsWith('/admin/agreements/') || p.startsWith('/admin/payouts/');
   if (agrScreen) {
     const agr = await agreementsAdmin(req, env, url, p, who, ctx);
     if (agr) return ship(agr);
@@ -3799,7 +3799,7 @@ const SETUP_SECTIONS = [
       {
         n: 24,
         title: 'Add the Stripe webhook when keys exist',
-        task: ['When the Stripe secrets are set, add a webhook endpoint at https://sbridgemedia.com/api/stripe/webhook for checkout.session.completed, invoice.paid, and invoice.payment_failed. Unsigned requests are rejected. The webhook does not process events while Stripe is not connected.'],
+        task: ['When the Stripe secrets are set, add a webhook endpoint at https://sbridgemedia.com/api/stripe/webhook for checkout.session.completed, invoice.paid, and invoice.payment_failed. For Connect payouts, also add account.updated, transfer.created, and transfer.reversed on webhook we_1UsAyIEOSBHqXvZA8sQSPqOH. Unsigned requests are rejected. The webhook does not process events while Stripe is not connected.'],
         why: 'The webhook updates deal status and creates the commission ledger row when the first invoice is paid.',
         needs: 'STRIPE_WEBHOOK_SECRET and the Stripe dashboard webhook settings.',
         statuses: [{ tone: 'pending', text: 'The webhook can wait until the Stripe keys exist.' }],
@@ -3808,6 +3808,16 @@ const SETUP_SECTIONS = [
       },
       {
         n: 25,
+        title: 'Set up Stripe Connect commission payouts',
+        task: ['Activate Connect on the SouthBridge Stripe account, complete the platform profile, and set Connect branding. Each sales representative uses Set up payouts to open Stripe-hosted Express onboarding. The connected account is a US recipient with transfers only. The owner pays an owed commission with Pay via Stripe after the representative is Ready. Manual mark paid stays available for Zelle or ACH. Enable Connect tax reporting and review 1099 settings with a tax advisor. Stripe issues a 1099-K only when Stripe controls pricing. When the platform controls pricing, SouthBridge is responsible for applicable 1099 forms, including 1099-NEC for US nonemployee compensation at the current IRS threshold.'],
+        why: 'Sales representatives need a Stripe payout account before the owner can transfer an owed commission.',
+        needs: 'Connect activated on acct_1Us6kSEOSBHqXvZA, the three Stripe Worker secrets, and webhook events account.updated, transfer.created, and transfer.reversed.',
+        statuses: [{ tone: 'pending', text: 'Connect payouts are in this source and have not been deployed. Connect is not activated by this change.' }],
+        check: 'After an approved deploy, a representative completes onboarding, the owner pays one test commission in Stripe test mode, and a reversed transfer returns that commission to owed.',
+        refs: [{ label: 'Commissions', href: '/admin/commissions' }, { label: 'Connect pricing', href: 'https://stripe.com/connect/pricing' }, { label: 'Tax reporting', href: 'https://docs.stripe.com/connect/tax-reporting' }],
+      },
+      {
+        n: 26,
         title: 'Payments and outbound notifications',
         optional: true,
         task: ['Card checkout for invoices is covered in the previous step. Add transactional email or calendar email invitations only if the owner asks. Stored forms and a business mailbox do not send those messages by themselves.'],
@@ -3825,7 +3835,7 @@ const SETUP_SECTIONS = [
     intro: 'A home page that loads is not the same as a site someone can operate next month.',
     steps: [
       {
-        n: 26,
+        n: 27,
         title: 'Backups, monitoring, and launch approval',
         task: ['Keep private source backups, D1 exports, a restore drill, a DNS inventory, uptime and error checks, and a rollback plan. Preserve live override records when planning recovery. No complete backup routine or restore drill is evidenced here.'],
         why: 'The site is not operationally ready only because the home page loads.',
@@ -3835,7 +3845,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'D1 recovery', href: 'https://developers.cloudflare.com/d1/reference/time-travel/' }, { label: 'Workers observability', href: 'https://developers.cloudflare.com/workers/observability/' }],
       },
       {
-        n: 26,
+        n: 28,
         title: 'Maintain ownership, renewals, and costs',
         task: ['On an agreed cadence, review domain and mailbox renewals, provider usage, API spending, permissions, security updates, dependency and build checks, backups, content, and broken links. This page does not create a recurring job.'],
         why: 'Cost and security follow continued use and provider settings. A one-time estimate is not a billing inventory.',

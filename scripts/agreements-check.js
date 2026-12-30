@@ -1224,6 +1224,107 @@ function assertBase64Pdf(content, label) {
   assertBase64Pdf(postmarkBody.Attachments[0].Content, 'Postmark');
   server7.close();
 
+  const db8 = new Database(':memory:');
+  db8.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db8.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db8.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const connectCalls = [];
+  let transfersActive = false;
+  let availableCents = 1000;
+  const env8 = {
+    DB: d1(db8),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    STRIPE_SECRET_KEY: 'sk_test_mock',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_mock',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test_mock',
+    EMAIL: { async send() { return { messageId: 'msg_connect' }; } },
+    STRIPE_FETCH: async (url, opts) => {
+      connectCalls.push({ url: String(url), opts });
+      const u = String(url);
+      if (u.includes('/v2/core/accounts') && opts.method === 'POST' && !u.includes('account_links')) {
+        const body = JSON.parse(String(opts.body || '{}'));
+        assert(body.dashboard === 'express' && body.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested === true, 'Connect account was not created as an Express recipient');
+        assert(!body.configuration.merchant, 'Connect account requested card payments');
+        return { ok: true, json: async () => ({ id: 'acct_rep_1', configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'pending' } } } } } }) };
+      }
+      if (u.includes('/v2/core/account_links')) {
+        return { ok: true, json: async () => ({ url: 'https://connect.stripe.com/setup/e/acct_rep_1/test' }) };
+      }
+      if (u.includes('/v2/core/accounts/acct_rep_1')) {
+        return { ok: true, json: async () => ({ id: 'acct_rep_1', configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: transfersActive ? 'active' : 'pending' } } } } } }) };
+      }
+      if (u.endsWith('/login_links')) return { ok: true, json: async () => ({ url: 'https://connect.stripe.com/express/acct_rep_1/test' }) };
+      if (u.endsWith('/balance')) return { ok: true, json: async () => ({ available: [{ amount: availableCents, currency: 'usd' }] }) };
+      if (u.endsWith('/transfers')) {
+        const body = String(opts.body || '');
+        assert(String(opts.headers['Idempotency-Key'] || opts.headers['idempotency-key'] || '') === 'commission-pay-1', 'transfer missing the commission idempotency key');
+        assert(body.includes('metadata%5Bcommission_id%5D=1') && body.includes('metadata%5Bdeal_id%5D=' + globalThis.__dealConnectId), 'transfer missing commission metadata');
+        return { ok: true, json: async () => ({ id: 'tr_test_1' }) };
+      }
+      return { ok: false, json: async () => ({ error: { message: 'unexpected ' + u } }) };
+    },
+  };
+  const W8 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?connect=' + Date.now())).default;
+  let port8 = 0;
+  const server8 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.18' };
+    const r = await W8.fetch(new Request('http://127.0.0.1:' + port8 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env8, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server8.listen(0, '127.0.0.1', resolve));
+  port8 = server8.address().port;
+  const base8 = 'http://127.0.0.1:' + port8;
+  const cookie8 = (res) => (res.headers.getSetCookie ? res.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const ownerLogin8 = await fetch(base8 + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'email=matt%40sbridgemedia.com&password=local-test-password', redirect: 'manual' });
+  const ownerCookie8 = cookie8(ownerLogin8);
+  const madeRep = await fetch(base8 + '/admin/users', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'email=riley.rep%40example.com', redirect: 'manual' });
+  const setupToken = decodeURIComponent(String(madeRep.headers.get('location') || '').match(/issued=([^&]+)/)[1]);
+  await fetch(base8 + '/admin/setup-account', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'token=' + encodeURIComponent(setupToken) + '&password=rep-password-1&confirm=rep-password-1', redirect: 'manual' });
+  await fetch(base8 + '/admin/users/permissions', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'email=riley.rep%40example.com&perm=agreements', redirect: 'manual' });
+  const repLogin8 = await fetch(base8 + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'email=riley.rep%40example.com&password=rep-password-1', redirect: 'manual' });
+  const repCookie8 = cookie8(repLogin8);
+  const repHome8 = await (await fetch(base8 + '/admin/deals', { headers: { cookie: repCookie8 } })).text();
+  assert(repHome8.includes('Set up payouts') && repHome8.includes('Not set up'), 'rep screen missing payout setup');
+  const setupPay = await fetch(base8 + '/admin/payouts/setup', { method: 'POST', headers: { origin: base8, cookie: repCookie8 }, redirect: 'manual' });
+  const setupPayText = await setupPay.text();
+  assert(setupPay.status === 303 && String(setupPay.headers.get('location') || '').includes('connect.stripe.com/setup'), 'payout setup did not redirect to Stripe onboarding: ' + setupPay.status + ' ' + setupPay.headers.get('location') + ' ' + setupPayText.slice(0, 180) + ' cookie=' + repCookie8.slice(0, 20));
+  db8.prepare(`INSERT INTO agreement_deals (public_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, created_at, updated_at) VALUES ('dconnect', 'Pay Client', 'Pay Co', 'pay@example.com', 'base', 0, 0, 30000, 'active', 'riley.rep@example.com', 'hash-connect', '2099-01-01T00:00:00.000Z', datetime('now'), datetime('now'))`).run();
+  const dealConnect = db8.prepare('SELECT id FROM agreement_deals WHERE public_id = ?').get('dconnect');
+  globalThis.__dealConnectId = dealConnect.id;
+  db8.prepare(`INSERT INTO agreement_commissions (id, deal_id, rep_email, amount_cents, status, owed_at, created_at) VALUES (1, ?, 'riley.rep@example.com', 30000, 'owed', datetime('now'), datetime('now'))`).run(dealConnect.id);
+  const commissionsBefore = await (await fetch(base8 + '/admin/commissions', { headers: { cookie: ownerCookie8 } })).text();
+  assert(commissionsBefore.includes('Pay via Stripe') && commissionsBefore.includes('disabled'), 'Pay via Stripe was enabled before the rep account was ready');
+  const repPay = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: repCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(repPay.status === 403, 'a sales representative was allowed to pay a commission');
+  transfersActive = true;
+  const repReady = await (await fetch(base8 + '/admin/deals', { headers: { cookie: repCookie8 } })).text();
+  assert(repReady.includes('Ready') && repReady.includes('Open Stripe Express dashboard'), 'rep screen did not refresh to Ready');
+  availableCents = 1000;
+  const lowBalance = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(String(lowBalance.headers.get('location') || '').includes('Available%20Stripe%20balance%20is%20%2410.00'), 'low balance error did not name the available Stripe balance');
+  availableCents = 50000;
+  const paid8 = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(paid8.status === 303 && String(paid8.headers.get('location') || '').includes('Commission%20paid%20via%20Stripe'), 'Stripe commission payment failed');
+  const paidRow = db8.prepare('SELECT status, stripe_transfer_id FROM agreement_commissions WHERE id = 1').get();
+  assert(paidRow && paidRow.status === 'paid' && paidRow.stripe_transfer_id === 'tr_test_1', 'commission was not marked paid with the transfer id');
+  const reversedPayload = JSON.stringify({ id: 'evt_transfer_reversed', type: 'transfer.reversed', data: { object: { id: 'tr_test_1' } } });
+  const reversed = await fetch(base8 + '/api/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': await signStripe(env8.STRIPE_WEBHOOK_SECRET, reversedPayload) }, body: reversedPayload });
+  assert(reversed.status === 200, 'transfer.reversed webhook failed');
+  const reversedRow = db8.prepare('SELECT status, stripe_transfer_id FROM agreement_commissions WHERE id = 1').get();
+  assert(reversedRow && reversedRow.status === 'owed' && !reversedRow.stripe_transfer_id, 'reversed transfer did not return the commission to owed');
+  server8.close();
+
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);

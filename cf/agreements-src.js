@@ -1082,6 +1082,7 @@ async function agrEnsure(env) {
   const vendorDeals = (await env.DB.prepare(`SELECT * FROM agreement_deals WHERE plan_key = 'vendor' AND status != 'void'`).all()).results || [];
   for (const deal of vendorDeals) await agrEnsureCountersigns(env, deal);
   await agrEnsureDocs(env);
+  await agrEnsureConnect(env);
 }
 
 async function agrSetting(env, key, fallback) {
@@ -2172,6 +2173,11 @@ async function agreementsStripeEvent(env, event) {
     const seen = await env.DB.prepare('SELECT id FROM agreement_stripe_events WHERE id = ?').bind(event.id).first();
     if (seen) return { handled: true, duplicate: true };
   }
+  const connect = await agrConnectWebhook(env, event);
+  if (connect && connect.handled) {
+    if (event && event.id) await env.DB.prepare('INSERT OR IGNORE INTO agreement_stripe_events (id, type, at) VALUES (?, ?, ?)').bind(event.id, type || '', agrNow()).run();
+    return { handled: true };
+  }
   let deal = null;
   if (type === 'checkout.session.completed') deal = await agrFindDealForStripe(env, obj);
   else if (type === 'invoice.paid' || type === 'invoice.payment_failed') deal = await agrFindDealForStripe(env, obj);
@@ -2391,6 +2397,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const fromField = ownOnly ? '<input type="hidden" name="from" value="sales">' : '';
   const contacts = await agrSendContacts(env, who);
   const body = `
+    ${await agrPayoutPanel(env, who)}
     ${agrTotalsTable(totals)}
     <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
     <h2>Send an agreement</h2>
@@ -2424,6 +2431,8 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
   }
   const owner = agrIsOwner(who, env);
   const msg = url.searchParams.get('msg') || '';
+  const connect = await agrConnectAdmin(req, env, url, p, who);
+  if (connect) return connect;
 
   if (p === '/admin/deals/password' && req.method === 'POST') {
     if (owner) return new Response('Not allowed', { status: 403, headers: adminHeaders() });
@@ -2665,7 +2674,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Sales Representative</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
     const pay = `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>`;
-    const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}${table}${pay}`;
+    const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}${table}${await agrCommissionPayButtons(env, rows)}${pay}`;
     return agrAdminShell('Commissions', 'deals', body, msg);
   }
 
