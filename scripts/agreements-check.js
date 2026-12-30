@@ -386,7 +386,9 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Base Plan commission is $300'), 'rep screen missing the Base Plan commission');
   assert(!salesHtml.includes('>Users<') && !salesHtml.includes('>Permissions<') && !salesHtml.includes('Setup guide') && !salesHtml.includes('>CRM<'), 'rep nav still shows owner sections');
   assert(!salesHtml.includes('Agreement template') && !salesHtml.includes('Commission settings'), 'rep screen still shows owner agreement tools');
-  const salesBody = (salesHtml.match(/<div class="agr-rep">[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
+  const salesBody = (salesHtml.match(/<div class="agr-rep agr-sales"[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
+  assert(salesHtml.includes('role="tablist"') && salesHtml.includes('>Commission Rate</a>') && salesHtml.includes('Creator Signing Rates'), 'rep screen missing Commission Rate tab');
+  assert(!salesHtml.slice(salesHtml.indexOf('id="agr-panel-deals"'), salesHtml.indexOf('id="agr-panel-commission-rate"')).includes('/admin/deals/password'), 'password form remains on Deals tab');
   assert(salesBody.includes('Sales') && !salesBody.includes('\u2014'), 'rep screen contains an em dash');
 
   const send3 = await fetch(base3 + '/admin/deals/new', {
@@ -439,6 +441,7 @@ async function signStripe(secret, payload) {
     body: 'current=wrong-password&password=rep-password-2&confirm=rep-password-2',
     redirect: 'manual',
   });
+  assert(String(badPass.headers.get('location') || '').includes('tab=password'), 'password error did not return to password tab');
   assert(badPass.status === 303 && decodeURIComponent(badPass.headers.get('location') || '').includes('Current password was not correct'), 'wrong current password was accepted');
   const changed = await fetch(base3 + '/admin/deals/password', {
     method: 'POST',
@@ -482,11 +485,15 @@ async function signStripe(secret, payload) {
   });
   assert(blairSend.status === 303, 'second rep send failed');
 
+  const fullDeal3 = db3.prepare('SELECT commission_cents FROM agreement_deals WHERE customer_email = ?').get('drew@example.com');
+  assert(fullDeal3 && fullDeal3.commission_cents === 60000, 'Full Business Suite commission is not $600');
+
   const ownerDeals = await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } });
   const ownerHtml = await ownerDeals.text();
   assert(ownerHtml.includes('Commission by rep'), 'owner deals view missing the all-reps commission summary');
   assert(ownerHtml.includes('alex@example.com') && ownerHtml.includes('blair@example.com'), 'owner summary missing rep rows');
   assert(ownerHtml.includes('>Users<') && ownerHtml.includes('Setup guide'), 'owner nav lost Users or Setup guide');
+  assert(ownerHtml.includes('>Commission Rate</a>') && ownerHtml.includes('Creator Signing Rates'), 'owner screen missing Commission Rate tab');
   const ownerComm = await (await fetch(base3 + '/admin/commissions', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerComm.includes('Commission by rep'), 'owner commissions view missing the all-reps summary');
 

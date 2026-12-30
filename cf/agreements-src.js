@@ -22,7 +22,7 @@ const AGR_PLANS = {
     name: 'Full Business Suite',
     setup_cents: 79900,
     monthly_cents: 29900,
-    commission_cents: 0,
+    commission_cents: 60000,
     includes: 'Everything in the Base Plan, up to 5 business email accounts at $15 per month for each extra seat, a full backend admin screen with data and analytics, and Google Business Profile setup plus ongoing management.',
     lookup_setup: 'sbm_full_setup',
     lookup_monthly: 'sbm_full_monthly',
@@ -140,6 +140,42 @@ const AGR_CSS = `
 .agr-copy input{flex:1;min-width:16rem}
 .agr-linkrow{padding:12px 0;border-top:1px solid var(--line)}
 .agr-linkrow p{margin:0 0 6px}
+
+.agr-sales>h1{margin-bottom:20px}
+.agr-sales-tabs{display:flex;gap:4px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 24px}
+.agr-sales-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:10px 2px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);text-decoration:none;font:500 14px/1.3 var(--sans)}
+.agr-sales-tabs a:hover{color:var(--ink)}
+.agr-sales-tabs a[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.agr-focus .agr-sales-tabs a:focus-visible,.agr-sales-panel:focus-visible,.agr-rate-scroll:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
+.agr-sales-panel[hidden]{display:none!important}
+.agr-sales h2{font:500 20px/1.25 var(--sans);letter-spacing:-.02em;margin:32px 0 12px}
+.agr-sales-panel>h2:first-child,.agr-rate-section:first-child>h2,.agr-sales-panel>.msg+h2{margin-top:0}
+.agr-rate-section+.agr-rate-section{margin-top:40px}
+.agr-rate-scroll{overflow-x:auto;max-width:100%}
+.agr-rate-table{display:table;min-width:620px}
+.agr-rate-table th[scope=row]{font:600 15px/1.5 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
+.agr-rate-table strong{font-weight:500}
+.agr-rate-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-bottom:24px}
+.agr-rate-plans>div{border-top:1px solid var(--ink);padding-top:16px}
+.agr-rate-plans h3{font:600 18px/1.3 var(--sans);margin:0 0 12px}
+.agr-rate-plans p{margin:0 0 12px}
+.agr-rate-plans .agr-rate-price{font:500 28px/1.15 var(--sans);letter-spacing:-.03em}
+.agr-rate-plans ul{margin:16px 0 0;padding:16px 0 0 22px;border-top:1px solid var(--line)}
+.agr-rate-plans li{margin:0 0 8px}
+@media(max-width:720px){.agr-rate-plans{grid-template-columns:1fr;gap:28px}.agr-sales-tabs{gap:0 18px}.agr-rate-plans .agr-rate-price{font-size:24px}}
+
+@media(max-width:720px){
+.agr-rate-table{display:block;min-width:0}
+.agr-rate-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.agr-rate-table tbody{display:block}
+.agr-rate-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}
+.agr-rate-table tbody th,.agr-rate-table tbody td{display:block;border:0;padding:0}
+.agr-rate-table td:first-of-type{text-align:right}
+.agr-rate-table td[data-label]{margin-top:6px}
+.agr-rate-table td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font:400 12px/1.4 var(--sans)}
+.agr-rate-table td[data-label]+td{text-align:right}
+}
+
 @media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow:auto}.agr-totals{display:table;overflow:visible}.agr-totals td{font-size:22px}.agr-rep .agr-deals,.agr-rep .agr-deals tbody,.agr-rep .agr-deals tr,.agr-rep .agr-deals td{display:block;width:100%}.agr-rep .agr-deals thead{display:none}.agr-rep .agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-rep .agr-deals td{border:0;padding:3px 0}.agr-rep .agr-deals td:before{content:attr(data-label);display:block;font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
 `;
 
@@ -163,6 +199,47 @@ const AGR_JS = `
   var clear = document.getElementById('agr-clear');
   if (clear) clear.addEventListener('click', function(){ ctx.clearRect(0,0,pad.width,pad.height); var hidden = document.getElementById('agr-signature'); if (hidden) hidden.value = ''; });
 })();
+
+(function(){
+  var list = document.querySelector('.agr-sales-tabs');
+  if (!list) return;
+  var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+  function select(tab, focus, update){
+    tabs.forEach(function(t){
+      var on = t === tab;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.setAttribute('tabindex', on ? '0' : '-1');
+      var panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+    });
+    if (focus) tab.focus();
+    if (update) {
+      var u = new URL(window.location.href);
+      var id = tab.getAttribute('data-tab');
+      if (id === 'deals') u.searchParams.delete('tab'); else u.searchParams.set('tab', id);
+      u.hash = '';
+      if (id !== (new URL(window.location.href).searchParams.get('tab') || 'deals')) u.searchParams.delete('msg');
+      window.history.replaceState(null, '', u.pathname + u.search);
+    }
+  }
+  tabs.forEach(function(tab, i){
+    tab.addEventListener('click', function(e){
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      select(tab, false, true);
+    });
+    tab.addEventListener('keydown', function(e){
+      var next = -1;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); select(tab, true, true); return; }
+      if (next >= 0) { e.preventDefault(); select(tabs[next], true, true); }
+    });
+  });
+})();
+
 `;
 
 function agrNow() { return new Date().toISOString(); }
@@ -223,7 +300,7 @@ async function agrEnsure(env) {
     `CREATE TABLE IF NOT EXISTS agreement_stripe_events (id TEXT PRIMARY KEY, type TEXT, at TEXT)`,
   ];
   for (const s of sql) await env.DB.prepare(s).run();
-  await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '0', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
+  await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '60000', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
   const tpl = await env.DB.prepare(`SELECT id, body, updated_by FROM agreement_templates WHERE slug = 'website-plan'`).first();
   if (!tpl) {
     await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('website-plan', ?, ?, 'system', ?)`).bind(AGR_TEMPLATE_TITLE, AGR_TEMPLATE_BODY, agrNow()).run();
@@ -255,7 +332,7 @@ async function agrPlan(env, key) {
   const plan = AGR_PLANS[key];
   if (!plan) return null;
   if (key === 'full') {
-    const n = Number(await agrSetting(env, 'full_commission_cents', '0'));
+    const n = Number(await agrSetting(env, 'full_commission_cents', '60000'));
     return { ...plan, commission_cents: Number.isFinite(n) && n > 0 ? Math.round(n) : 0 };
   }
   const n = Number(await agrSetting(env, 'base_commission_cents', '30000'));
@@ -797,14 +874,77 @@ async function agrOwnerRepSummaryHtml(env) {
   return `<h2>Commission by rep</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Rep</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
 }
 
-async function agrRepHome(env, who, msg, origin) {
+function agrSalesTab(requested, hasPassword) {
+  if (requested === 'commission-rate') return 'commission-rate';
+  if (requested === 'password' && hasPassword) return 'password';
+  return 'deals';
+}
+
+function agrCommissionRateHtml() {
+  const tiers = [
+    ['Tier 1', '150,000 - 250,000', '$250', '$125'],
+    ['Tier 2', '250,000 - 400,000', '$350', '$200'],
+    ['Tier 3', '400,000 - 750,000', '$500', '$250'],
+    ['Tier 4', '750,000 - 1,250,000', '$650', '$350'],
+    ['Tier 5', '1,250,000 - 3,000,000', '$1,200', '$500'],
+    ['Tier 6', '3,000,000+', '$1,750', '$700'],
+  ];
+  const plans = [
+    { name: 'Base Plan', price: '$399 setup + $99/mo', commission: '$300', includes: [
+      'Custom website and hosting',
+      '1 included business email account',
+      'Google Business Profile setup',
+      'Lite dashboard for change requests',
+    ] },
+    { name: 'Full Business Suite', price: '$799 setup + $299/mo', commission: '$600', includes: [
+      'Everything in Base',
+      'Up to 5 included business email accounts (extra seats at $15/mo each)',
+      'Full backend admin screen with data and analytics (dashboard, traffic/lead data, contact management, calendar)',
+      'Google Business Profile setup and ongoing optimization',
+    ] },
+  ];
+  return '<section class="agr-rate-section" aria-labelledby="agr-signing-rates"><h2 id="agr-signing-rates">Creator Signing Rates</h2>'
+    + '<p class="agr-lead">When a creator you bring in signs with SouthBridge Media, you are paid a signing rate. The rate depends on the creator\'s number of followers and whether they sign as exclusive or vendor.</p>'
+    + '<div class="agr-rate-scroll" role="region" aria-labelledby="agr-signing-rates" tabindex="0"><table class="agr-table agr-rate-table"><thead><tr><th scope="col">Tier</th><th scope="col">Follower range</th><th scope="col">Exclusive signing rate</th><th scope="col">Vendor signing rate</th></tr></thead><tbody>'
+    + tiers.map(function(t) { return '<tr><th scope="row">' + agrEsc(t[0]) + '</th><td>' + agrEsc(t[1]) + '</td><td data-label="Exclusive signing rate"><strong>' + agrEsc(t[2]) + '</strong></td><td data-label="Vendor signing rate"><strong>' + agrEsc(t[3]) + '</strong></td></tr>'; }).join('')
+    + '</tbody></table></div></section>'
+    + '<section class="agr-rate-section" aria-labelledby="agr-website-plans"><h2 id="agr-website-plans">Website Plans</h2>'
+    + '<p class="agr-lead">Each plan has its own Account Executive commission.</p><div class="agr-rate-plans">'
+    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-price">' + agrEsc(p.price) + '</p><p>AE commission: <strong>' + agrEsc(p.commission) + '</strong></p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
+    + '</div><p class="agr-lead">Commission is paid when the customer\'s payment is received.</p></section>';
+}
+
+function agrSalesTabs(title, cls, deals, requested, password, status) {
+  const active = agrSalesTab(requested, password != null);
+  const tabs = [['deals', 'Deals', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
+  if (password != null) tabs.push(['password', 'Change password', password]);
+  const href = function(id) {
+    const q = new URLSearchParams();
+    if (status) q.set('status', status);
+    if (id !== 'deals') q.set('tab', id);
+    const qs = q.toString();
+    return '/admin/deals' + (qs ? '?' + qs : '');
+  };
+  return '<div class="' + cls + ' agr-sales"><h1>' + agrEsc(title) + '</h1>'
+    + '<div class="agr-sales-tabs" role="tablist" aria-label="Sales sections">'
+    + tabs.map(function(t) {
+      const on = t[0] === active;
+      return '<a role="tab" id="agr-tab-' + t[0] + '" href="' + agrEsc(href(t[0])) + '" data-tab="' + t[0] + '" aria-controls="agr-panel-' + t[0] + '" aria-selected="' + on + '" tabindex="' + (on ? '0' : '-1') + '">' + t[1] + '</a>';
+    }).join('')
+    + '</div>'
+    + tabs.map(function(t) {
+      return '<div class="agr-sales-panel" role="tabpanel" id="agr-panel-' + t[0] + '" aria-labelledby="agr-tab-' + t[0] + '" tabindex="0"' + (t[0] === active ? '' : ' hidden') + '>' + t[2] + '</div>';
+    }).join('')
+    + '</div>';
+}
+
+async function agrRepHome(env, who, msg, origin, requestedTab) {
   const deals = await agrListDeals(env, who, '');
   const commByDeal = await agrCommissionMap(env, who);
   const totals = agrCommissionTotals(deals, commByDeal);
   const full = await agrPlan(env, 'full');
   const fullNote = full && full.commission_cents > 0 ? 'Full Business Suite commission is ' + agrMoney(full.commission_cents) + '.' : 'Full Business Suite commission uses the amount set by the owner.';
-  const body = `<div class="agr-rep"><h1>Sales</h1>
-    <p class="agr-lead">Commission is paid when the money is received. Base Plan commission is $300. ${agrEsc(fullNote)} All sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
+  const body = `    <p class="agr-lead">Commission is paid when the money is received. Base Plan commission is $300. ${agrEsc(fullNote)} All sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
     ${agrTotalsTable(totals)}
     <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
     <h2>Send an agreement</h2>
@@ -818,14 +958,18 @@ async function agrRepHome(env, who, msg, origin) {
     <h2>Your agreements</h2>
     ${agrRepDealTable(deals, commByDeal)}
     ${await agrSignLinksHtml(env, deals, origin)}
-    <h2>Change password</h2>
+`;
+  const passwordBody = `    <h2>Change password</h2>
     <form class="agr-form" method="post" action="/admin/deals/password">
       <label class="wide"><span>Current password</span><input type="password" name="current" required minlength="10" maxlength="200" autocomplete="current-password"></label>
       <label><span>New password</span><input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password"></label>
       <label><span>Confirm password</span><input type="password" name="confirm" required minlength="10" maxlength="200" autocomplete="new-password"></label>
       <div class="wide"><button class="agr-btn" type="submit">Save password</button></div>
-    </form></div>`;
-  return agrAdminShell('Sales', 'deals', body, msg);
+    </form>
+`;
+  const isPasswordTab = agrSalesTab(requestedTab, true) === 'password';
+  const passwordPanel = (isPasswordTab && msg ? '<p class="msg" role="status">' + agrEsc(msg) + '</p>' : '') + passwordBody;
+  return agrAdminShell('Sales', 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, passwordPanel, ''), isPasswordTab ? '' : msg);
 }
 
 async function agreementsAdmin(req, env, url, p, who) {
@@ -844,19 +988,19 @@ async function agreementsAdmin(req, env, url, p, who) {
     const confirm = String(b.confirm || '');
     const row = await usersGet(env, who.email);
     const currentOk = row && row.pass_hash ? await usersVerify(current, row.pass_hash) : false;
-    if (!currentOk) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent('Current password was not correct.') } });
-    if (password !== confirm) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent('Those passwords do not match.') } });
+    if (!currentOk) return new Response(null, { status: 303, headers: { location: '/admin/deals?tab=password&msg=' + encodeURIComponent('Current password was not correct.') } });
+    if (password !== confirm) return new Response(null, { status: 303, headers: { location: '/admin/deals?tab=password&msg=' + encodeURIComponent('Those passwords do not match.') } });
     const set = await usersSetPassword(env, who.email, password);
-    if (!set.ok) return new Response(null, { status: 303, headers: { location: '/admin/deals?msg=' + encodeURIComponent(set.error) } });
+    if (!set.ok) return new Response(null, { status: 303, headers: { location: '/admin/deals?tab=password&msg=' + encodeURIComponent(set.error) } });
     const fresh = await usersGet(env, who.email);
     const session = await usersMakeUserSession(env, who.email, fresh.pass_hash);
-    const headers = new Headers({ location: '/admin/deals?msg=' + encodeURIComponent('Password saved.'), 'cache-control': 'no-store' });
+    const headers = new Headers({ location: '/admin/deals?tab=password&msg=' + encodeURIComponent('Password saved.'), 'cache-control': 'no-store' });
     headers.append('set-cookie', cookieSet(session, SESSION_TTL));
     return new Response(null, { status: 303, headers });
   }
 
   if (p === '/admin/deals' && req.method === 'GET') {
-    if (!owner) return agrRepHome(env, who, msg, usersOrigin(url));
+    if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
@@ -865,7 +1009,7 @@ async function agreementsAdmin(req, env, url, p, who) {
       ${await agrOwnerRepSummaryHtml(env)}
       ${await agrSignLinksHtml(env, rows, usersOrigin(url))}
       ${agrStatusTabs('/admin/deals', status)}${table}`;
-    return agrAdminShell('Deals', 'deals', body, msg);
+    return agrAdminShell('Deals', 'deals', agrSalesTabs('Deals', 'agr-owner', body.replace('<h1>Deals</h1>', ''), url.searchParams.get('tab') || '', null, status), msg);
   }
 
   if (p === '/admin/deals/new' && req.method === 'GET') {
@@ -1057,9 +1201,9 @@ async function agreementsAdmin(req, env, url, p, who) {
     return new Response(null, { status: 303, headers: { location: '/admin/agreements/template?msg=' + encodeURIComponent('Template saved.') } });
   }
   if (p === '/admin/agreements/settings' && req.method === 'GET') {
-    const full = await agrSetting(env, 'full_commission_cents', '0');
+    const full = await agrSetting(env, 'full_commission_cents', '60000');
     const dollars = (Number(full || 0) / 100).toFixed(2);
-    const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission is not set yet, so it defaults to 0 until you enter an amount. Commission is paid when the money is received.</p>
+    const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission defaults to $600. Commission is paid when the money is received.</p>
       <form class="agr-form" method="post" action="/admin/agreements/settings">
         <label><span>Full Business Suite commission (USD)</span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal"></label>
         <div class="wide"><button class="agr-btn" type="submit">Save settings</button></div>
