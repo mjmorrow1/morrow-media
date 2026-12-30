@@ -1,6 +1,7 @@
 // Website plan agreements, public e-sign, Stripe Checkout, and AE commissions.
 // Inlined into the Worker after the recovered live source. Access checks run on every query
 // because D1 cannot enforce Postgres row-level security.
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 const AGR_FROM = 'noreply@notify.sbridgemedia.com';
 const AGR_FROM_NAME = 'SouthBridge Media Website';
 const AGR_OWNER = 'matt@sbridgemedia.com';
@@ -1045,225 +1046,356 @@ async function agrLoadFile(env, key) {
   return { body: row.body, contentType: row.content_type };
 }
 
-function agrPdfEscape(s) {
-  return String(s || '').replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
-}
-function agrWrap(text, width) {
-  const lines = [];
-  for (const raw of String(text || '').split(/\n/)) {
-    const words = raw.split(/\s+/);
-    let line = '';
-    for (const w of words) {
-      const next = line ? line + ' ' + w : w;
-      if (next.length > width) { if (line) lines.push(line); line = w; }
-      else line = next;
-    }
-    lines.push(line);
+function agrPdfSafe(s) {
+  let out = '';
+  for (const ch of String(s || '')) {
+    const cp = ch.codePointAt(0);
+    if (ch === '\u2713' || ch === '\u2714' || ch === '\u2611') out += '[x]';
+    else if (ch === '\u2717' || ch === '\u2718') out += 'x';
+    else if (cp === 0x09 || cp === 0x0A || cp === 0x0D || cp === 0xA0) out += ' ';
+    else if (cp >= 0x20 && cp <= 0x7E) out += ch;
+    else if (cp >= 0xA0 && cp <= 0xFF) out += ch;
+    else if ('\u20AC\u201A\u0192\u201E\u2026\u2020\u2021\u02C6\u2030\u0160\u2039\u0152\u017D\u2018\u2019\u201C\u201D\u2022\u2013\u2014\u02DC\u2122\u0161\u203A\u0153\u017E\u0178'.includes(ch)) out += ch;
+    else out += '?';
   }
-  return lines;
-}
-function agrPdfBytes(parts) {
-  const chunks = parts.map((part) => (typeof part === 'string' ? new TextEncoder().encode(part) : part));
-  let len = 0;
-  for (const chunk of chunks) len += chunk.length;
-  const out = new Uint8Array(len);
-  let off = 0;
-  for (const chunk of chunks) { out.set(chunk, off); off += chunk.length; }
   return out;
 }
-async function agrInflate(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+function agrPdfEt(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
 }
-async function agrPngRgb(dataUrl) {
-  try {
-    if (!agrPngOk(dataUrl)) return null;
-    const bytes = agrUnb64Bytes(String(dataUrl).slice('data:image/png;base64,'.length));
-    if (bytes.length < 24 || bytes[0] !== 137 || bytes[1] !== 80) return null;
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    let offset = 8;
-    let width = 0;
-    let height = 0;
-    let bitDepth = 0;
-    let colorType = 0;
-    const idat = [];
-    while (offset + 8 <= bytes.length) {
-      const len = view.getUint32(offset);
-      const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
-      const start = offset + 8;
-      if (type === 'IHDR') {
-        width = view.getUint32(start);
-        height = view.getUint32(start + 4);
-        bitDepth = bytes[start + 8];
-        colorType = bytes[start + 9];
-        if (bytes[start + 12] !== 0) return null;
-      } else if (type === 'IDAT') {
-        idat.push(bytes.subarray(start, start + len));
-      } else if (type === 'IEND') break;
-      offset = start + len + 4;
-    }
-    if (!width || !height || bitDepth !== 8 || (colorType !== 2 && colorType !== 6) || !idat.length) return null;
-    const packed = agrPdfBytes(idat);
-    const raw = await agrInflate(packed);
-    const bpp = colorType === 6 ? 4 : 3;
-    const stride = width * bpp;
-    const rgb = new Uint8Array(width * height * 3);
-    let src = 0;
-    let prev = new Uint8Array(stride);
-    for (let y = 0; y < height; y++) {
-      const filter = raw[src++];
-      const row = raw.subarray(src, src + stride);
-      src += stride;
-      const out = new Uint8Array(stride);
-      for (let i = 0; i < stride; i++) {
-        const left = i >= bpp ? out[i - bpp] : 0;
-        const up = prev[i];
-        const upLeft = i >= bpp ? prev[i - bpp] : 0;
-        let val = row[i];
-        if (filter === 1) val = (val + left) & 255;
-        else if (filter === 2) val = (val + up) & 255;
-        else if (filter === 3) val = (val + Math.floor((left + up) / 2)) & 255;
-        else if (filter === 4) {
-          const p = left + up - upLeft;
-          const pa = Math.abs(p - left);
-          const pb = Math.abs(p - up);
-          const pc = Math.abs(p - upLeft);
-          val = (val + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 255;
-        }
-        out[i] = val;
-      }
-      for (let x = 0; x < width; x++) {
-        const si = x * bpp;
-        const di = (y * width + x) * 3;
-        const alpha = bpp === 4 ? out[si + 3] / 255 : 1;
-        rgb[di] = Math.round(out[si] * alpha + 255 * (1 - alpha));
-        rgb[di + 1] = Math.round(out[si + 1] * alpha + 255 * (1 - alpha));
-        rgb[di + 2] = Math.round(out[si + 2] * alpha + 255 * (1 - alpha));
-      }
-      prev = out;
-    }
-    return { width, height, rgb };
-  } catch (_) {
-    return null;
-  }
+function agrPdfPngBytes(dataUrl) {
+  if (!agrPngOk(dataUrl)) return null;
+  return agrUnb64Bytes(String(dataUrl).slice('data:image/png;base64,'.length));
 }
-function agrPdfInkForLine(deal, line, byCount) {
-  const inks = [];
-  const signs = deal._signs || {};
-  if ((line.startsWith('Signature:') || line.startsWith('Client signature:')) && deal.signature_png) inks.push(deal.signature_png);
-  if (line.startsWith('By: ')) {
-    const who = byCount === 0 ? signs.matt : signs.adam;
-    if (who && who.signature_png) inks.push(who.signature_png);
+function agrPdfSourceLines(text) {
+  const raw = String(text || '').replace(/\r/g, '').split('\n');
+  const kept = [];
+  for (const line of raw) {
+    const trim = line.trim();
+    if (/^Page \d+ of \d+$/.test(trim)) continue;
+    if (/^(Creator|Client) initials:/.test(trim)) continue;
+    if (/^SouthBridge initials:/.test(trim)) continue;
+    kept.push(line.replace(/\s+$/g, ''));
   }
-  if ((line.startsWith('Creator initials:') || line.startsWith('Client initials:')) && deal.initials_png && !line.includes('______')) inks.push(deal.initials_png);
-  if (line.startsWith('SouthBridge initials:')) {
-    if (signs.matt && signs.matt.initials_png && !/Matt ______/.test(line)) inks.push(signs.matt.initials_png);
-    if (signs.adam && signs.adam.initials_png && !/Adam ______/.test(line)) inks.push(signs.adam.initials_png);
+  const joined = [];
+  for (const line of kept) {
+    const prev = joined.length ? joined[joined.length - 1] : '';
+    if (prev && line && !/[.:;!?]"?$/.test(prev.trim()) && /^[a-z(]/.test(line.trim()) && !/^\d+\./.test(line.trim())) {
+      joined[joined.length - 1] = prev.replace(/\s+$/g, '') + ' ' + line.trim();
+    } else joined.push(line);
   }
-  return inks;
+  return joined;
+}
+function agrPdfIsSignStart(line, vendor) {
+  const t = line.trim();
+  if (vendor) return t === 'Signed as of the Effective Date.' || t === 'SOUTHBRIDGE MEDIA, LLC' || t === 'CREATOR';
+  return t.startsWith('Client:') || t.startsWith('Client signature:') || t.startsWith('Client initials:') || t === 'SouthBridge Media LLC, Authorized Representative';
+}
+function agrPdfParagraphs(text, vendor) {
+  const lines = agrPdfSourceLines(text);
+  const paras = [];
+  let buf = [];
+  const flush = () => {
+    const body = buf.join(' ').replace(/\s+/g, ' ').trim();
+    buf = [];
+    if (body) paras.push(body);
+  };
+  for (const line of lines) {
+    if (agrPdfIsSignStart(line, vendor)) {
+      flush();
+      paras.push('@@SIGNS@@');
+      break;
+    }
+    if (!line.trim()) { flush(); continue; }
+    if (/^##\s+/.test(line.trim()) || /^\d+\.\s+/.test(line.trim()) || /^\d+\.\d+\s+/.test(line.trim()) || /^(SOUTHBRIDGE MEDIA|VENDOR CREATOR AGREEMENT|Website Services Agreement|Non-Exclusive Representation)$/.test(line.trim())) {
+      flush();
+      paras.push(line.trim().replace(/^##\s+/, ''));
+      continue;
+    }
+    buf.push(line.trim());
+  }
+  flush();
+  return paras;
+}
+function agrPdfRuns(text, boldAll) {
+  const safe = agrPdfSafe(text);
+  if (boldAll) return [{ text: safe, bold: true }];
+  const runs = [];
+  const re = /"[^"]{1,80}"/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(safe))) {
+    if (m.index > last) runs.push({ text: safe.slice(last, m.index), bold: false });
+    runs.push({ text: m[0], bold: true });
+    last = m.index + m[0].length;
+  }
+  if (last < safe.length) runs.push({ text: safe.slice(last), bold: false });
+  return runs.length ? runs : [{ text: safe, bold: false }];
+}
+function agrPdfWrapRuns(runs, font, bold, size, width) {
+  const words = [];
+  for (const run of runs) {
+    const parts = run.text.split(/(\s+)/);
+    for (const part of parts) if (part) words.push({ text: part, bold: run.bold });
+  }
+  const lines = [];
+  let line = [];
+  let used = 0;
+  const widthOf = (word) => (word.bold ? bold : font).widthOfTextAtSize(word.text, size);
+  for (const word of words) {
+    const w = widthOf(word);
+    if (line.length && used + w > width && word.text.trim()) {
+      lines.push(line);
+      line = [];
+      used = 0;
+      if (!word.text.trim()) continue;
+    }
+    line.push(word);
+    used += w;
+  }
+  if (line.length) lines.push(line);
+  return lines;
 }
 async function agrBuildPdf(deal, plan) {
-  const agreementLines = agrWrap(deal.rendered_html || '', 88);
+  const vendor = agrIsVendor(deal);
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const pageW = 612;
+  const pageH = 792;
+  const left = 58;
+  const right = 58;
+  const top = 56;
+  const bottom = 62;
+  const contentW = pageW - left - right;
+  const ink = rgb(0.08, 0.08, 0.07);
+  const rule = rgb(0.15, 0.15, 0.14);
+  const pages = [];
+  let page = null;
+  let y = 0;
+  const embedded = {};
+  async function png(dataUrl) {
+    if (!dataUrl || embedded[dataUrl]) return embedded[dataUrl] || null;
+    const bytes = agrPdfPngBytes(dataUrl);
+    if (!bytes) return null;
+    try { embedded[dataUrl] = await doc.embedPng(bytes); } catch (_) { embedded[dataUrl] = null; }
+    return embedded[dataUrl];
+  }
+  function addPage() {
+    page = doc.addPage([pageW, pageH]);
+    pages.push(page);
+    y = pageH - top;
+  }
+  function need(h) {
+    if (!page || y - h < bottom) addPage();
+  }
+  function drawRuns(runs, x, size, maxW) {
+    const lines = agrPdfWrapRuns(runs, font, bold, size, maxW);
+    for (const line of lines) {
+      need(size + 4);
+      let cx = x;
+      for (const word of line) {
+        const f = word.bold ? bold : font;
+        page.drawText(word.text, { x: cx, y, size, font: f, color: ink });
+        cx += f.widthOfTextAtSize(word.text, size);
+      }
+      y -= size + 3;
+    }
+  }
+  addPage();
+  const paras = agrPdfParagraphs(deal.rendered_html || '', vendor);
+  let titleDone = false;
+  for (const para of paras) {
+    if (para === '@@SIGNS@@') break;
+    const section = /^(\d+)\.\s+(.+)$/.exec(para);
+    const sub = /^(\d+\.\d+)\s+(.+)$/.exec(para);
+    const heading = !titleDone || /^(SOUTHBRIDGE MEDIA|VENDOR CREATOR AGREEMENT|Website Services Agreement|Non-Exclusive Representation)$/.test(para) || (section && !sub && para.length < 80);
+    if (!titleDone && heading) {
+      need(22);
+      const label = agrPdfSafe(para);
+      const size = para === 'VENDOR CREATOR AGREEMENT' || para === 'Website Services Agreement' ? 16 : 12;
+      const w = bold.widthOfTextAtSize(label, size);
+      page.drawText(label, { x: Math.max(left, (pageW - w) / 2), y, size, font: bold, color: ink });
+      y -= size + 6;
+      if (para === 'VENDOR CREATOR AGREEMENT' || para === 'Website Services Agreement' || para === 'Non-Exclusive Representation') {
+        if (para !== 'Non-Exclusive Representation' && vendor && para === 'VENDOR CREATOR AGREEMENT') { /* subtitle follows */ }
+      }
+      if (para === 'Website Services Agreement' || para === 'Non-Exclusive Representation') {
+        page.drawLine({ start: { x: left, y: y + 2 }, end: { x: pageW - right, y: y + 2 }, thickness: 0.6, color: rule });
+        y -= 12;
+        titleDone = true;
+      }
+      continue;
+    }
+    titleDone = true;
+    if (section && !sub && para.length < 90) {
+      y -= 8;
+      need(20);
+      page.drawText(agrPdfSafe(para), { x: left, y, size: 11.5, font: bold, color: ink });
+      y -= 16;
+      continue;
+    }
+    if (sub) {
+      const num = sub[1];
+      const rest = sub[2];
+      const labelMatch = /^([A-Z][^.]{0,60}\.)\s*(.*)$/.exec(rest);
+      const runs = [{ text: agrPdfSafe(num) + '  ', bold: true }];
+      if (labelMatch) {
+        runs.push({ text: agrPdfSafe(labelMatch[1]) + ' ', bold: true });
+        runs.push(...agrPdfRuns(labelMatch[2], false));
+      } else runs.push(...agrPdfRuns(rest, false));
+      const hang = 28;
+      const lines = agrPdfWrapRuns(runs, font, bold, 10, contentW - hang);
+      y -= 3;
+      lines.forEach((line, idx) => {
+        need(14);
+        let cx = idx === 0 ? left : left + hang;
+        for (const word of line) {
+          const f = word.bold ? bold : font;
+          page.drawText(word.text, { x: cx, y, size: 10, font: f, color: ink });
+          cx += f.widthOfTextAtSize(word.text, 10);
+        }
+        y -= 13;
+      });
+      y -= 4;
+      continue;
+    }
+    drawRuns(agrPdfRuns(para, false), left, 10, contentW);
+    y -= 6;
+  }
+
+  const signs = deal._signs || {};
+  const blocks = vendor ? [
+    { heading: 'CREATOR', name: deal.signer_name || deal.customer_name || '', title: 'Creator', date: deal.signed_at, image: deal.signature_png },
+    { heading: 'SOUTHBRIDGE MEDIA, LLC', name: (signs.matt && signs.matt.signer_name) || 'Matthew Morrow', title: 'Member', date: signs.matt && signs.matt.signed_at, image: signs.matt && signs.matt.signature_png, by: 'Matthew Morrow, Member' },
+    { heading: 'SOUTHBRIDGE MEDIA, LLC', name: (signs.adam && signs.adam.signer_name) || 'Adam Vanderloop', title: 'Member', date: signs.adam && signs.adam.signed_at, image: signs.adam && signs.adam.signature_png, by: 'Adam Vanderloop, Member' },
+  ] : [
+    { heading: 'CLIENT', name: deal.signer_name || deal.customer_name || '', title: 'Client', date: deal.signed_at, image: deal.signature_png },
+    { heading: 'SOUTHBRIDGE MEDIA, LLC', name: '', title: 'Authorized Representative', date: '', image: '' },
+  ];
+  y -= 8;
+  if (!vendor) {
+    const summary = [
+      'Client: ' + (deal.customer_name || ''),
+      'Business: ' + (deal.business_name || ''),
+      'Plan: ' + ((plan && plan.name) || ''),
+      'Setup: ' + agrMoney(deal.setup_cents),
+      'Monthly: ' + agrMoney(deal.monthly_cents) + ' per month',
+    ];
+    for (const line of summary) {
+      need(14);
+      page.drawText(agrPdfSafe(line), { x: left, y, size: 10, font, color: ink });
+      y -= 13;
+    }
+    y -= 6;
+  }
+  need(28);
+  page.drawText('Signed as of the Effective Date.', { x: left, y, size: 10, font: bold, color: ink });
+  y -= 18;
+  for (const block of blocks) {
+    need(92);
+    page.drawText(agrPdfSafe(block.heading), { x: left, y, size: 10, font: bold, color: ink });
+    y -= 14;
+    if (block.by) {
+      page.drawText(agrPdfSafe('By: ' + block.by), { x: left, y, size: 10, font, color: ink });
+      y -= 8;
+    }
+    const img = await png(block.image);
+    const lineY = y - 28;
+    if (img) {
+      const maxW = 180;
+      const maxH = 32;
+      const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+      const w = Math.max(40, img.width * scale);
+      const h = Math.max(16, img.height * scale);
+      page.drawImage(img, { x: left, y: lineY + 2, width: w, height: h });
+    }
+    page.drawLine({ start: { x: left, y: lineY }, end: { x: left + 240, y: lineY }, thickness: 0.8, color: rule });
+    y = lineY - 14;
+    page.drawText(agrPdfSafe('Name: ' + (block.name || '______________________________')), { x: left, y, size: 9.5, font, color: ink });
+    y -= 12;
+    page.drawText(agrPdfSafe('Title: ' + block.title), { x: left, y, size: 9.5, font, color: ink });
+    y -= 12;
+    page.drawText(agrPdfSafe('Date: ' + (block.date ? agrSignDate(block.date) : '______________')), { x: left, y, size: 9.5, font, color: ink });
+    y -= 18;
+  }
+  if (vendor) {
+    const details = [
+      'Company / Social Media Brand: ' + (deal.business_name || '') + ' (' + agrHandle(deal.social_handle) + ')',
+      'Email: ' + (deal.customer_email || ''),
+      'Phone: ' + (deal.customer_phone || ''),
+    ];
+    for (const line of details) {
+      need(14);
+      page.drawText(agrPdfSafe(line), { x: left, y, size: 9.5, font, color: ink });
+      y -= 12;
+    }
+  }
+
+  addPage();
+  page.drawText('Certificate of completion', { x: left, y, size: 14, font: bold, color: ink });
+  y -= 20;
   const cert = [
-    'Certificate of completion',
     'SouthBridge Media',
-    'Deal: ' + deal.public_id,
+    'Deal: ' + (deal.public_id || ''),
     'Signer name: ' + (deal.signer_name || ''),
-    'Signer email: ' + (deal.signer_email || ''),
-    'Signed at (UTC): ' + (deal.signed_at || ''),
-    agrIsVendor(deal) ? 'Matthew Morrow signed at (UTC): ' + ((deal._signs && deal._signs.matt && deal._signs.matt.signed_at) || '') : '',
-    agrIsVendor(deal) ? 'Adam Vanderloop signed at (UTC): ' + ((deal._signs && deal._signs.adam && deal._signs.adam.signed_at) || '') : '',
-    agrIsVendor(deal) ? 'Effective Date (UTC): ' + (deal._effective || '') : '',
+    'Signer email: ' + (deal.signer_email || deal.customer_email || ''),
+    'Signed at: ' + agrPdfEt(deal.signed_at),
+    vendor ? 'Matthew Morrow signed at: ' + agrPdfEt(signs.matt && signs.matt.signed_at) : '',
+    vendor ? 'Adam Vanderloop signed at: ' + agrPdfEt(signs.adam && signs.adam.signed_at) : '',
+    vendor ? 'Effective Date: ' + agrPdfEt(deal._effective || deal.signed_at) : '',
     'IP address: ' + (deal.signer_ip || ''),
     'User agent: ' + (deal.signer_ua || ''),
     'Consent: ' + (deal.consent_text || ''),
-    'Consent recorded at (UTC): ' + (deal.consent_at || ''),
+    'Consent recorded at: ' + agrPdfEt(deal.consent_at),
     'SHA-256 of frozen agreement: ' + (deal.rendered_sha256 || ''),
-    agrIsVendor(deal) ? 'Agreement: Vendor Creator Agreement' : 'Plan: ' + plan.name,
-    agrIsVendor(deal) ? 'This Vendor Creator Agreement has no website plan payment.' : 'All sales are final. Commission is paid when the money is received.',
-  ];
-  const decoded = {};
-  async function ink(png) {
-    if (!png || decoded[png]) return decoded[png] || null;
-    decoded[png] = await agrPngRgb(png);
-    return decoded[png];
+    vendor ? 'Agreement: Vendor Creator Agreement' : 'Plan: ' + ((plan && plan.name) || ''),
+    vendor ? 'This Vendor Creator Agreement has no website plan payment.' : 'All sales are final. Commission is paid when the money is received.',
+  ].filter(Boolean);
+  for (const line of cert) {
+    drawRuns([{ text: agrPdfSafe(line), bold: false }], left, 9.5, contentW);
+    y -= 3;
   }
-  const pages = [];
-  let current = { lines: [], images: [] };
-  let byCount = 0;
-  async function pushLine(line, marks) {
-    const images = [];
-    for (const png of marks || []) {
-      const img = await ink(png);
-      if (img) images.push(img);
+
+  const total = pages.length;
+  const creatorInit = agrInitialsMap(deal)['1'] && agrInitialsMap(deal)['1'].value ? agrInitialsMap(deal)['1'].value : '';
+  for (let i = 0; i < pages.length; i++) {
+    const p = pages[i];
+    const pageNo = 'Page ' + (i + 1) + ' of ' + total;
+    const nw = font.widthOfTextAtSize(pageNo, 8);
+    p.drawText(pageNo, { x: (pageW - nw) / 2, y: 28, size: 8, font, color: ink });
+    p.drawLine({ start: { x: left, y: 42 }, end: { x: pageW - right, y: 42 }, thickness: 0.4, color: rule });
+    if (vendor) {
+      const creatorMark = agrInitialValue(deal, String(Math.min(i + 1, 3)));
+      const mattMark = agrCounterInitial(deal, 'matt', String(Math.min(i + 1, 3)));
+      const adamMark = agrCounterInitial(deal, 'adam', String(Math.min(i + 1, 3)));
+      p.drawText('Creator initials:', { x: left, y: 28, size: 8, font, color: ink });
+      const creatorImg = await png(deal.initials_png);
+      if (creatorImg && creatorMark !== '______') p.drawImage(creatorImg, { x: left + 68, y: 24, width: 26, height: 13 });
+      else p.drawText(agrPdfSafe(creatorMark === '______' ? '' : creatorMark), { x: left + 68, y: 28, size: 8, font, color: ink });
+      let sx = pageW - right;
+      const adamImg = await png(signs.adam && signs.adam.initials_png);
+      const mattImg = await png(signs.matt && signs.matt.initials_png);
+      const adamLabel = 'Adam';
+      const mattLabel = 'Matt';
+      if (adamImg && adamMark !== '______') { sx -= 26; p.drawImage(adamImg, { x: sx, y: 24, width: 26, height: 13 }); sx -= 4; }
+      else { const t = agrPdfSafe(adamMark === '______' ? '' : adamMark); sx -= font.widthOfTextAtSize(t, 8); p.drawText(t, { x: sx, y: 28, size: 8, font, color: ink }); sx -= 4; }
+      sx -= font.widthOfTextAtSize(adamLabel, 8); p.drawText(adamLabel, { x: sx, y: 28, size: 8, font, color: ink }); sx -= 10;
+      if (mattImg && mattMark !== '______') { sx -= 26; p.drawImage(mattImg, { x: sx, y: 24, width: 26, height: 13 }); sx -= 4; }
+      else { const t = agrPdfSafe(mattMark === '______' ? '' : mattMark); sx -= font.widthOfTextAtSize(t, 8); p.drawText(t, { x: sx, y: 28, size: 8, font, color: ink }); sx -= 4; }
+      sx -= font.widthOfTextAtSize(mattLabel, 8); p.drawText(mattLabel, { x: sx, y: 28, size: 8, font, color: ink }); sx -= 6;
+      const sb = 'SouthBridge initials:';
+      sx -= font.widthOfTextAtSize(sb, 8); p.drawText(sb, { x: sx, y: 28, size: 8, font, color: ink });
+    } else {
+      p.drawText('Client initials:', { x: left, y: 28, size: 8, font, color: ink });
+      const mark = agrInitialValue(deal, '1');
+      const initImg = await png(deal.initials_png);
+      if (initImg && mark !== '______') p.drawImage(initImg, { x: left + 62, y: 24, width: 26, height: 13 });
+      else p.drawText(agrPdfSafe(mark === '______' ? '' : mark), { x: left + 62, y: 28, size: 8, font, color: ink });
     }
-    const need = 16 + images.length * 42;
-    if (current.lines.length && current.used + need > 700) {
-      pages.push(current);
-      current = { lines: [], images: [], used: 0 };
-    }
-    current.used = (current.used || 0) + need;
-    current.lines.push({ text: line, images });
   }
-  for (const line of agreementLines) {
-    const marks = agrPdfInkForLine(deal, line, byCount);
-    if (line.startsWith('By: ')) byCount += 1;
-    await pushLine(line, marks);
-  }
-  if (current.lines.length) pages.push(current);
-  pages.push({ lines: cert.map((text) => ({ text, images: [] })), images: [] });
-  const objs = [];
-  const add = (s) => { objs.push(s); return objs.length; };
-  const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
-  const pageIds = [];
-  for (const page of pages) {
-    let y = 740;
-    let stream = '';
-    const xobjects = [];
-    for (const line of page.lines) {
-      stream += 'BT /F1 11 Tf 50 ' + y + ' Td (' + agrPdfEscape(line.text).slice(0, 110) + ') Tj ET\n';
-      y -= 14;
-      for (const img of line.images) {
-        const imgId = add(agrPdfBytes([
-          '<< /Type /XObject /Subtype /Image /Width ' + img.width + ' /Height ' + img.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ' + img.rgb.length + ' >>\nstream\n',
-          img.rgb,
-          '\nendstream',
-        ]));
-        const name = 'Im' + imgId;
-        xobjects.push('/' + name + ' ' + imgId + ' 0 R');
-        const drawW = Math.min(180, img.width);
-        const drawH = Math.max(18, Math.round(drawW * img.height / img.width));
-        y -= drawH;
-        stream += 'q ' + drawW + ' 0 0 ' + drawH + ' 50 ' + y + ' cm /' + name + ' Do Q\n';
-        y -= 8;
-      }
-    }
-    const contentId = add('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
-    const xo = xobjects.length ? ' /XObject << ' + xobjects.join(' ') + ' >>' : '';
-    const pageId = add('<< /Type /Page /Parent PAGES /MediaBox [0 0 612 792] /Contents ' + contentId + ' 0 R /Resources << /Font << /F1 ' + fontId + ' 0 R >>' + xo + ' >> >>');
-    pageIds.push(pageId);
-  }
-  const kids = pageIds.map((id) => id + ' 0 R').join(' ');
-  const pagesId = add('<< /Type /Pages /Kids [' + kids + '] /Count ' + pageIds.length + ' >>');
-  for (let i = 0; i < objs.length; i++) if (typeof objs[i] === 'string') objs[i] = objs[i].replace('/Parent PAGES', '/Parent ' + pagesId + ' 0 R');
-  const catalogId = add('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
-  const parts = ['%PDF-1.4\n'];
-  const offsets = [0];
-  let pos = parts[0].length;
-  for (let i = 0; i < objs.length; i++) {
-    offsets.push(pos);
-    const body = objs[i];
-    const head = (i + 1) + ' 0 obj\n';
-    const tail = '\nendobj\n';
-    parts.push(head, body, tail);
-    pos += head.length + (typeof body === 'string' ? body.length : body.length) + tail.length;
-  }
-  const xref = pos;
-  let xrefText = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
-  for (let i = 1; i < offsets.length; i++) xrefText += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  xrefText += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
-  parts.push(xrefText);
-  return agrPdfBytes(parts);
+  return doc.save({ useObjectStreams: false });
 }
 
 function agrB64(bytes) {
@@ -1291,8 +1423,23 @@ function agrMailMessage(to, subject, text, pdfBytes, filename) {
   return msg;
 }
 
+function agrBindingAttachmentBytes(content) {
+  if (content instanceof Uint8Array) return content;
+  if (content instanceof ArrayBuffer) return new Uint8Array(content);
+  if (ArrayBuffer.isView(content)) return new Uint8Array(content.buffer, content.byteOffset, content.byteLength);
+  return agrUnb64Bytes(content);
+}
 async function agrSendViaBinding(binding, msg) {
-  const result = await binding.send(msg);
+  const outbound = { ...msg };
+  if (msg.attachments) {
+    outbound.attachments = msg.attachments.map((a) => ({
+      filename: a.filename,
+      content: agrBindingAttachmentBytes(a.content),
+      type: a.type,
+      disposition: a.disposition,
+    }));
+  }
+  const result = await binding.send(outbound);
   return { ok: true, id: result && result.messageId, via: 'binding' };
 }
 

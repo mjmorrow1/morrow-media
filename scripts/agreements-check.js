@@ -46,6 +46,75 @@ async function signStripe(secret, payload) {
   return 't=' + t + ',v1=' + mac;
 }
 
+function pdfBytes(body) {
+  if (!body) return Buffer.alloc(0);
+  if (Buffer.isBuffer(body)) return body;
+  if (body instanceof Uint8Array) return Buffer.from(body);
+  if (body instanceof ArrayBuffer) return Buffer.from(body);
+  return Buffer.from(body);
+}
+
+function pdfInflatedText(body) {
+  const buf = pdfBytes(body);
+  const text = buf.toString('latin1');
+  const zlib = require('zlib');
+  let out = text;
+  const re = /stream\r?\n([\s\S]*?)endstream/g;
+  let match;
+  while ((match = re.exec(text))) {
+    const raw = Buffer.from(match[1], 'latin1');
+    try { out += zlib.inflateSync(raw).toString('latin1'); } catch (_) {
+      try { out += zlib.inflateSync(raw.subarray(0, raw.length - 1)).toString('latin1'); } catch (__) { out += match[1]; }
+    }
+  }
+  return out;
+}
+
+function assertPdfStructure(body, label) {
+  const buf = pdfBytes(body);
+  const text = buf.toString('latin1');
+  assert(text.startsWith('%PDF-'), label + ' is not a PDF');
+  const start = text.lastIndexOf('startxref');
+  assert(start >= 0, label + ' missing startxref');
+  const xrefPos = Number(String(text.slice(start + 'startxref'.length)).trim().split(/\s+/)[0]);
+  assert(Number.isFinite(xrefPos) && text.slice(xrefPos, xrefPos + 4) === 'xref', label + ' startxref does not point at xref');
+  const xref = text.slice(xrefPos);
+  const lines = xref.split('\n');
+  const size = Number((lines[1] || '').trim().split(/\s+/)[1]);
+  assert(size > 1, label + ' xref size missing');
+  for (let i = 1; i < size; i++) {
+    const entry = lines[2 + i] || '';
+    const off = Number(entry.slice(0, 10));
+    const marker = i + ' 0 obj';
+    assert(text.slice(off, off + marker.length) === marker, label + ' xref offset ' + off + ' does not point at ' + marker);
+  }
+  const lengths = [...text.matchAll(/\/Length (\d+) >>\nstream\n/g)];
+  for (const match of lengths) {
+    const declared = Number(match[1]);
+    const streamStart = match.index + match[0].length;
+    const streamEnd = text.indexOf('endstream', streamStart);
+    assert(streamEnd >= streamStart, label + ' stream missing endstream');
+    let actual = streamEnd - streamStart;
+    if (actual > 0 && (buf[streamEnd - 1] === 0x0A || buf[streamEnd - 1] === 0x0D)) actual -= 1;
+    if (actual > 0 && buf[streamEnd - 1] === 0x0D && buf[streamEnd - 2] === 0x0A) actual -= 1;
+    assert(actual === declared, label + ' stream /Length ' + declared + ' does not match byte length ' + actual);
+  }
+}
+
+function assertBindingPdf(msg, label) {
+  const att = msg && msg.attachments && msg.attachments[0];
+  assert(att && att.content instanceof Uint8Array, label + ' attachment was not raw bytes');
+  const head = Buffer.from(att.content.subarray(0, 5)).toString('latin1');
+  assert(head === '%PDF-', label + ' attachment did not start with %PDF-');
+}
+
+function assertBase64Pdf(content, label) {
+  assert(typeof content === 'string', label + ' attachment was not a base64 string');
+  assert(content.startsWith('JVBERi0'), label + ' attachment was not base64 PDF text');
+  const raw = Buffer.from(content, 'base64');
+  assert(raw.subarray(0, 5).toString('latin1') === '%PDF-', label + ' base64 attachment did not decode to a PDF');
+}
+
 (async () => {
   require('child_process').execSync('node scripts/build-agreements.js', { cwd: ROOT, stdio: 'inherit' });
   const db = new Database(':memory:');
@@ -161,9 +230,14 @@ async function signStripe(secret, payload) {
   });
   assert(signed.status === 303, 'sign failed: ' + signed.status);
   assert(String(signed.headers.get('location') || '').includes('/pay'), 'sign did not continue to payment');
+  const signedBindingMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed'));
+  assert(signedBindingMail, 'signed agreement email was not sent through the Cloudflare binding');
+  assertBindingPdf(signedBindingMail, 'Cloudflare EMAIL binding');
 
   const deal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('jordan@example.com');
   assert(deal && deal.rendered_sha256 && deal.rendered_html, 'signed deal missing frozen hash');
+  const signedPdf = db.prepare('SELECT body FROM agreement_files WHERE key = ?').get(deal.pdf_key);
+  assertPdfStructure(signedPdf && signedPdf.body, 'signed agreement PDF');
   const hash1 = deal.rendered_sha256;
   db.prepare(`UPDATE agreement_templates SET body = 'changed after signing' WHERE slug = 'website-plan'`).run();
   const again = db.prepare('SELECT rendered_sha256, rendered_html FROM agreement_deals WHERE id = ?').get(deal.id);
@@ -724,6 +798,7 @@ async function signStripe(secret, payload) {
   const vendorPdf = db3.prepare('SELECT body FROM agreement_files WHERE key = ?').get(vendorAfter.pdf_key);
   const vendorPdfText = Buffer.from(vendorPdf && vendorPdf.body || []).toString('latin1');
   assert(vendorPdfText.includes('%PDF') && vendorPdfText.includes('/Subtype /Image'), 'final vendor PDF missing embedded signature or initials images');
+  assertPdfStructure(vendorPdf && vendorPdf.body, 'vendor agreement PDF');
   const vendorComm = db3.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').get(vendorDeal.id);
   assert(!vendorComm, 'vendor agreement created a plan commission');
   const vendorSignedList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
@@ -825,7 +900,13 @@ async function signStripe(secret, payload) {
   });
   assert(signed4.status === 303, 'sign after copied link failed');
   assert(emails4.some((m) => m.to === 'matt@sbridgemedia.com'), 'owner signed copy did not use the restricted EMAIL binding');
+  const ownerSigned4 = emails4.find((m) => m.to === 'matt@sbridgemedia.com' && m.attachments && m.attachments[0]);
+  assert(ownerSigned4, 'owner signed copy missing the PDF attachment');
+  assertBindingPdf(ownerSigned4, 'restricted EMAIL binding');
   assert(resendCalls.length >= 2, 'signed customer copy did not use Resend');
+  const signedResend = JSON.parse(resendCalls[resendCalls.length - 1].opts.body);
+  assert(signedResend.attachments && signedResend.attachments[0], 'Resend signed copy missing the PDF attachment');
+  assertBase64Pdf(signedResend.attachments[0].content, 'Resend');
 
   const db5 = new Database(':memory:');
   db5.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
@@ -991,6 +1072,94 @@ async function signStripe(secret, payload) {
   assert(crash.status === 500 && crashHtml.includes('This page could not be loaded'), 'admin exception did not return the friendly 500 page: ' + crash.status);
   boom = false;
   server6.close();
+
+  const db7 = new Database(':memory:');
+  db7.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db7.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db7.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const postmarkCalls = [];
+  const env7 = {
+    DB: d1(db7),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: {
+      async send() {
+        const err = new Error('destination address not allowed');
+        err.code = 'E_RECIPIENT_NOT_ALLOWED';
+        throw err;
+      },
+    },
+    POSTMARK_SERVER_TOKEN: 'pm_test_mock',
+    MAIL_FETCH: async (url, opts) => {
+      postmarkCalls.push({ url, opts });
+      return { ok: true, status: 200, json: async () => ({ ErrorCode: 0, MessageID: 'pm_msg_1' }) };
+    },
+  };
+  const W7 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?postmark=' + Date.now())).default;
+  let port7 = 0;
+  const server7 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.17' };
+    const pending7 = [];
+    const r = await W7.fetch(new Request('http://127.0.0.1:' + port7 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env7, { waitUntil(p) { pending7.push(Promise.resolve(p)); } });
+    await Promise.all(pending7);
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server7.listen(0, '127.0.0.1', resolve));
+  port7 = server7.address().port;
+  const base7 = 'http://127.0.0.1:' + port7;
+  const login7 = await fetch(base7 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie7 = (login7.headers.getSetCookie ? login7.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const quoteSend = await fetch(base7 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7, cookie: cookie7 },
+    body: 'customer_name=Quote+Client&business_name=Quote+Co&customer_email=quote%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(quoteSend.status === 303, 'smart quote agreement send failed: ' + quoteSend.status);
+  const quoteDeal = db7.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('quote@example.com');
+  assert(quoteDeal, 'smart quote deal was not saved');
+  db7.prepare(`UPDATE agreement_templates SET body = replace(body, '2. Plan selected', '2. Plan selected' || char(10) || 'Client note: “smart quotes” — dash • bullet ✓ check.') WHERE slug = 'website-plan'`).run();
+  const quoteDetail = await (await fetch(base7 + '/admin/deals/' + quoteDeal.id, { headers: { cookie: cookie7 } })).text();
+  const quoteToken = (quoteDetail.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
+  assert(quoteToken, 'smart quote signing link missing');
+  const quotePage = await (await fetch(base7 + '/agreement/' + quoteToken)).text();
+  assert(quotePage.includes('smart quotes'), 'signing page missing the smart quote text');
+  const quoteSigned = await fetch(base7 + '/agreement/' + quoteToken + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7 },
+    body: signBody('Quote Client', 'init1,sign', 'QC'),
+    redirect: 'manual',
+  });
+  assert(quoteSigned.status === 303, 'smart quote sign failed: ' + quoteSigned.status);
+  const quoteAfter = db7.prepare('SELECT rendered_html, pdf_key FROM agreement_deals WHERE id = ?').get(quoteDeal.id);
+  assert(quoteAfter && quoteAfter.rendered_html.includes('“smart quotes”') && quoteAfter.pdf_key, 'smart quote agreement was not frozen into a PDF');
+  const quotePdf = db7.prepare('SELECT body FROM agreement_files WHERE key = ?').get(quoteAfter.pdf_key);
+  assertPdfStructure(quotePdf && quotePdf.body, 'smart quote PDF');
+  const quotePdfBuf = pdfBytes(quotePdf && quotePdf.body);
+  const quotePdfText = pdfInflatedText(quotePdf && quotePdf.body).replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+  assert(quotePdfText.includes('\x93') && quotePdfText.includes('\x94'), 'smart quote PDF did not encode curly quotes as WinAnsi');
+  assert(quotePdfText.includes('[x]'), 'smart quote PDF did not map the check mark');
+  assert(quotePdfText.includes('Page 1 of'), 'smart quote PDF missing page numbers');
+  assert(postmarkCalls.length >= 1, 'Postmark was not used after the EMAIL binding rejected the customer');
+  const postmarkBody = JSON.parse(postmarkCalls[postmarkCalls.length - 1].opts.body);
+  assert(postmarkBody.Attachments && postmarkBody.Attachments[0], 'Postmark signed copy missing the PDF attachment');
+  assertBase64Pdf(postmarkBody.Attachments[0].Content, 'Postmark');
+  server7.close();
 
   console.log('agreements-check passed');
 })().catch((err) => {
