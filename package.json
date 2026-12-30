@@ -12,7 +12,9 @@
     "ai-image-check": "node scripts/ai-image-check.js",
     "ui-test": "node scripts/ui-test.js",
     "build:cf": "node scripts/build-cf.js",
-    "dev:worker": "node scripts/build-cf.js && node scripts/worker-dev.js",
+    "build:agreements": "node scripts/build-agreements.js",
+    "agreements-check": "node scripts/agreements-check.js",
+    "dev:worker": "node scripts/build-agreements.js && node scripts/worker-dev.js",
     "redeploy": "./scripts/redeploy.sh"
   },
   "dependencies": {

@@ -112,6 +112,25 @@ Admin-only chat where Matt can ask Grok to change live site copy and CSS. Code: 
 - **Migration:** apply `cf/ai-schema.sql` to D1 `morrow-media-crm` (additive). Redeploy the Worker after.
 - **Source of truth:** overrides are live until reverted or a full KV redeploy replaces the underlying file (override still wins until Revert). Sync important edits back into `src/` / `public/` when you can.
 
+## Website plan agreements
+
+Git `main` is behind the live SouthBridge Media Worker. This branch recovers that live Worker source into `cf/live-worker.js` and adds website plan agreements on top of the existing Users, Permissions, contacts, email, and Stripe webhook path. E-sign works before Stripe keys exist. Do not deploy until the owner approves it.
+
+Ordered setup, after an approved publish:
+
+1. Apply `cf/agreements-schema.sql` to D1 `morrow-media-crm`. The tables store deals, the frozen signed agreement and SHA-256 hash, the commission ledger, rate-limit rows, and the Website Services Agreement template. D1 cannot enforce Postgres row-level security, so the Worker checks the signed-in user on every deals and commissions query. Reps see only their own rows.
+2. Create R2 bucket `southbridge-agreements` and bind it to Worker `morrow-media` as `AGREEMENTS`. Signed PDFs are stored there.
+3. Keep the existing `EMAIL` binding. It is restricted to `destination_address = matt@sbridgemedia.com`, so owner copies and form alerts can keep using it. Customer signing mail needs a separate path:
+   - Preferred Cloudflare path: upgrade the account to Workers Paid, onboard `notify.sbridgemedia.com` under Email Service, Email Sending, and add a second `send_email` binding named `EMAIL_SEND` with no `destination_address` and `allowed_sender_addresses = ["noreply@notify.sbridgemedia.com"]`. Onboarding adds `cf-bounce.notify.sbridgemedia.com` MX, SPF, and DKIM records. Do not replace the restricted `EMAIL` binding.
+   - If Workers Paid is not available: verify `notify.sbridgemedia.com` with Resend or Postmark, add that provider's DNS records, and set Worker secret `RESEND_API_KEY` or `POSTMARK_SERVER_TOKEN`.
+   - The Worker tries `EMAIL_SEND`, then `EMAIL`, then Resend, then Postmark. If customer mail fails, the deal is saved, the failure is logged, and admin shows a copyable signing link.
+4. Apply the additive `sign_token_enc` column if the agreements tables already exist: `ALTER TABLE agreement_deals ADD COLUMN sign_token_enc TEXT`. Fresh installs get the column from `cf/agreements-schema.sql`.
+5. Leave `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` unset until the Stripe account review is finished. Admin shows Stripe not connected, and the signed page says Payment link will follow. After the keys exist, set those three secrets. Checkout turns on with no code change.
+6. When the secrets are set, add a Stripe webhook at `https://sbridgemedia.com/api/stripe/webhook` for `checkout.session.completed`, `invoice.paid`, and `invoice.payment_failed`. Unsigned requests are rejected.
+7. Grant the `agreements` permission to each Sales Representative who should send plans. The owner `matt@sbridgemedia.com` always has it.
+
+Local check: `npm run agreements-check`. Preview: `npm run dev:worker`. Build the Worker with `npm run build:agreements`.
+
 ## Admin setup guide (`/admin/setup`)
 
 Read-only checklist for administrators. Source: `cf/setup-src.js` (inlined by `scripts/build-cf.js`). It uses the existing admin login, navigation, and security headers.
