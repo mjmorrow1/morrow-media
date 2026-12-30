@@ -248,17 +248,18 @@ const AGR_CSS = `
 .agr-rate-table{display:table;min-width:620px}
 .agr-rate-table th[scope=row]{font:600 15px/1.5 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
 .agr-rate-table strong{font-weight:500}
-.agr-rate-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px;margin-bottom:24px}
-.agr-rate-plans>div{border-top:1px solid var(--ink);padding-top:16px}
-.agr-rate-plans h3{font:600 18px/1.3 var(--sans);margin:0 0 12px}
-.agr-rate-plans p{margin:0 0 12px}
-.agr-rate-plans .agr-rate-commission{margin-bottom:6px}
-.agr-rate-plans .agr-rate-commission span{display:block;font:500 14px/1.4 var(--sans);margin-bottom:2px}
-.agr-rate-plans .agr-rate-commission strong{display:block;font:500 36px/1.15 var(--sans);letter-spacing:-.03em}
-.agr-rate-plans .agr-rate-price{font:400 14px/1.5 var(--sans);color:var(--muted)}
-.agr-rate-plans ul{margin:16px 0 0;padding:16px 0 0 22px;border-top:1px solid var(--line)}
-.agr-rate-plans li{margin:0 0 8px}
-@media(max-width:720px){.agr-rate-plans{grid-template-columns:1fr;gap:28px}.agr-sales-tabs{gap:0 18px}.agr-rate-plans .agr-rate-commission strong{font-size:32px}}
+.agr-plan-intro{max-width:52rem;margin:0 0 18px;color:var(--ink);font:400 16px/1.5 var(--sans)}
+.agr-plan-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 8px}
+.agr-plan-card{background:#111110;color:#f7f5f1;border-radius:16px;padding:22px 20px 18px;min-width:0}
+.agr-plan-card h3{font:600 22px/1.25 var(--sans);margin:0 0 12px;color:#fff}
+.agr-plan-price{margin:0 0 6px;color:#f4f1ea;font:400 15px/1.3 var(--sans)}
+.agr-plan-amount{color:#f0c14b;font:600 28px/1.1 var(--sans);letter-spacing:-.03em}
+.agr-plan-commission{margin:0 0 14px;color:#f7f5f1;font:400 14px/1.45 var(--sans)}
+.agr-plan-commission strong{color:#f0c14b;font-weight:600}
+.agr-plan-card ul{margin:0;padding:14px 0 0 18px;border-top:1px solid rgba(247,245,241,.18)}
+.agr-plan-card li{margin:0 0 8px;color:#f7f5f1;font:400 14px/1.45 var(--sans)}
+.agr-plan-card li::marker{color:#f0c14b}
+@media(max-width:720px){.agr-plan-cards{grid-template-columns:1fr;gap:14px}.agr-sales-tabs{gap:0 18px}.agr-plan-amount{font-size:26px}}
 
 @media(max-width:720px){
 .agr-rate-table{display:block;min-width:0}
@@ -1636,28 +1637,48 @@ function agrCommissionRateHtml() {
     ['Tier 6', '3,000,000+', '$1,750', '$700'],
   ];
   const plans = [
-    { name: 'Base Plan', price: '$399 setup + $99/mo', commission: '$300', includes: [
+    { name: 'Base Plan', setup: '$399', monthly: '$99', commission: '$300', includes: [
       'Custom website and hosting',
+      'Domain name setup and maintenance',
       '1 included business email account',
-      'Google Business Profile setup',
-      'Lite dashboard for change requests',
+      'Up to 5 website pages',
+      'Up to 2 website modifications per month',
     ] },
-    { name: 'Full Business Suite', price: '$799 setup + $299/mo', commission: '$600', includes: [
+    { name: 'Full Business Suite', setup: '$799', monthly: '$299', commission: '$600', includes: [
       'Everything in Base',
+      'Up to 10 website pages',
       'Up to 5 included business email accounts (extra seats at $15/mo each)',
-      'Full backend admin screen with data and analytics (dashboard, traffic/lead data, contact management, calendar)',
-      'Google Business Profile setup and ongoing optimization',
+      'Google/Yelp Business Profile setup',
+      'Up to 5 website modifications per month',
+      'Contact or quote form that emails the owner when someone fills it out',
+    ] },
+    { name: 'Premier Suite', setup: '$1,999', monthly: '$499', commission: '$1,000', includes: [
+      'Everything in Full Business Suite',
+      'Up to 15 website pages',
+      'Up to 10 included business email accounts',
+      'Professional photo shoot at the business at launch',
+      'Up to 10 website modifications per month, handled first',
+      'Online booking button connected to the owner\'s booking tool',
+      'Brand kit: logo refresh, colors, and matching social media and Google cover images',
+      'Continued SEO (Search Engine Optimization)',
+      'Quarterly business strategy and growth call',
     ] },
   ];
-  return '<section class="agr-rate-section" aria-labelledby="agr-signing-rates"><h2 id="agr-signing-rates">Creator Signing Rates</h2>'
+  return '<section class="agr-rate-section" aria-labelledby="agr-website-plans">'
+    + '<p class="agr-plan-intro" id="agr-website-plans">Our websites and digital services are sold as three plans, and each plan has its own sales member commission.</p>'
+    + '<div class="agr-plan-cards">'
+    + plans.map(function(p) {
+      return '<article class="agr-plan-card"><h3>' + agrEsc(p.name) + '</h3>'
+        + '<p class="agr-plan-price"><span class="agr-plan-amount">' + agrEsc(p.setup) + '</span> setup + <span class="agr-plan-amount">' + agrEsc(p.monthly) + '</span>/mo</p>'
+        + '<p class="agr-plan-commission">Sales member commission: <strong>' + agrEsc(p.commission) + '</strong></p>'
+        + '<ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></article>';
+    }).join('')
+    + '</div></section>'
+    + '<section class="agr-rate-section" aria-labelledby="agr-signing-rates"><h2 id="agr-signing-rates">Creator Signing Rates</h2>'
     + '<p class="agr-lead">When a creator you bring in signs with SouthBridge Media, you are paid a signing rate. The rate depends on the creator\'s number of followers and whether they sign as exclusive or vendor.</p>'
     + '<div class="agr-rate-scroll" role="region" aria-labelledby="agr-signing-rates" tabindex="0"><table class="agr-table agr-rate-table"><thead><tr><th scope="col">Tier</th><th scope="col">Follower range</th><th scope="col">Exclusive signing rate</th><th scope="col">Vendor signing rate</th></tr></thead><tbody>'
     + tiers.map(function(t) { return '<tr><th scope="row">' + agrEsc(t[0]) + '</th><td>' + agrEsc(t[1]) + '</td><td data-label="Exclusive signing rate"><strong>' + agrEsc(t[2]) + '</strong></td><td data-label="Vendor signing rate"><strong>' + agrEsc(t[3]) + '</strong></td></tr>'; }).join('')
-    + '</tbody></table></div></section>'
-    + '<section class="agr-rate-section" aria-labelledby="agr-website-plans"><h2 id="agr-website-plans">Website Plans</h2>'
-    + '<p class="agr-lead">Each plan has its own Sales Representative commission.</p><div class="agr-rate-plans">'
-    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-commission"><span>Sales Representative commission</span><strong>' + agrEsc(p.commission) + '</strong></p><p class="agr-rate-price">' + agrEsc(p.price) + '</p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
-    + '</div><p class="agr-lead">Commission is paid when the customer\'s payment is received.</p></section>';
+    + '</tbody></table></div></section>';
 }
 
 function agrSalesTabs(title, cls, deals, requested, password, status, base) {

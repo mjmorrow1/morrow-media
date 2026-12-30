@@ -399,7 +399,11 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
   assert(salesHtml.includes('href="/admin/deals?tab=password"') && !salesHtml.includes('id="agr-tab-password"'), 'rep screen navigation missing change password');
   assert(salesHtml.includes('>Transactions</a>'), 'rep screen missing Transactions tab');
-  assert(salesHtml.includes('<span>Sales Representative commission</span>') && !salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen has incorrect commission label');
+  assert(salesHtml.includes('Our websites and digital services are sold as three plans, and each plan has its own sales member commission.'), 'rep screen missing the plan commission intro');
+  assert(salesHtml.includes('Premier Suite') && salesHtml.includes('Sales member commission: <strong>$1,000</strong>') && salesHtml.includes('Quarterly business strategy and growth call'), 'rep screen missing the Premier Suite card');
+  assert(salesHtml.indexOf('Our websites and digital services') < salesHtml.indexOf('Creator Signing Rates'), 'plan cards are not above the creator signing rates');
+  assert(salesHtml.includes('Exclusive signing rate') && salesHtml.includes('Vendor signing rate') && !salesHtml.toLowerCase().includes('bonus'), 'creator pay is not labeled as a signing rate');
+  assert(!salesHtml.includes('value="premier"') && !salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen added Premier to sending or used the wrong commission label');
   const passwordPage = await (await fetch(base3 + '/admin/deals?tab=password', { headers: { cookie: repCookie } })).text();
   assert(passwordPage.includes('action="/admin/deals/password"'), 'rep password screen missing password form');
   assert(!salesHtml.includes('Base Plan commission is $300'), 'rep screen still shows the removed introductory paragraph');
@@ -525,7 +529,8 @@ async function signStripe(secret, payload) {
   assert(ownerSalesHtml.includes('Vendor Creator Agreement') && ownerSalesHtml.includes('Creator legal name') && ownerSalesHtml.includes('Company / Social Media Brand name'), 'owner sales form missing Vendor Creator Agreement fields');
   assert(ownerSalesHtml.includes('Your agreements'), 'owner sales screen missing agreement status list');
   assert(ownerSalesHtml.includes('>Transactions</a>') && ownerSalesHtml.includes('href="/admin/sales?tab=commission-rate"'), 'owner sales screen missing Transactions or Commission Rate tabs');
-  assert(ownerSalesHtml.includes('Creator Signing Rates'), 'owner sales screen missing Commission Rate content');
+  assert(ownerSalesHtml.includes('Creator Signing Rates') && ownerSalesHtml.includes('Premier Suite') && ownerSalesHtml.indexOf('Our websites and digital services') < ownerSalesHtml.indexOf('Creator Signing Rates'), 'owner sales screen missing Commission Rate content');
+  assert(!ownerSalesHtml.includes('value="premier"'), 'owner sales form added Premier before it was requested');
   assert(ownerSalesHtml.includes('>Users<') && ownerSalesHtml.includes('Setup guide') && ownerSalesHtml.includes('>CRM<'), 'owner sales screen lost owner navigation');
   assert(!ownerSalesHtml.includes('Commission by Sales Representative'), 'owner sales screen showed the all-reps summary');
   assert(!ownerSalesHtml.includes('Casey Ng') && !ownerSalesHtml.includes('Drew Poe'), 'owner sales screen listed another rep deal');
