@@ -127,7 +127,7 @@ Ordered setup, after an approved publish:
 4. Apply the additive `sign_token_enc` column if the agreements tables already exist: `ALTER TABLE agreement_deals ADD COLUMN sign_token_enc TEXT`. Fresh installs get the column from `cf/agreements-schema.sql`.
 5. Leave `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, and `STRIPE_WEBHOOK_SECRET` unset until the Stripe account review is finished. Admin shows Stripe not connected, and the signed page says Payment link will follow. After the keys exist, set those three secrets. Checkout turns on with no code change.
 6. When the secrets are set, add a Stripe webhook at `https://sbridgemedia.com/api/stripe/webhook` for `checkout.session.completed`, `invoice.paid`, and `invoice.payment_failed`. Unsigned requests are rejected.
-7. Grant the `agreements` permission to each account executive who should send plans. The owner `matt@sbridgemedia.com` always has it.
+7. Grant the `agreements` permission to each Sales Representative who should send plans. The owner `matt@sbridgemedia.com` always has it.
 
 Local check: `npm run agreements-check`. Preview: `npm run dev:worker`. Build the Worker with `npm run build:agreements`.
 

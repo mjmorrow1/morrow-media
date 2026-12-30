@@ -873,8 +873,8 @@ async function agrOwnerRepSummaryHtml(env) {
     else row.pending += amount;
   }
   const list = [...reps.values()].sort((a, b) => a.email.localeCompare(b.email));
-  if (!list.length) return `<h2>Commission by rep</h2><p class="empty">No rep commissions yet.</p>`;
-  return `<h2>Commission by rep</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Rep</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
+  if (!list.length) return `<h2>Commission by Sales Representative</h2><p class="empty">No Sales Representative commissions yet.</p>`;
+  return `<h2>Commission by Sales Representative</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Sales Representative</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function agrSalesTab(requested, hasPassword) {
@@ -912,15 +912,14 @@ function agrCommissionRateHtml() {
     + tiers.map(function(t) { return '<tr><th scope="row">' + agrEsc(t[0]) + '</th><td>' + agrEsc(t[1]) + '</td><td data-label="Exclusive signing rate"><strong>' + agrEsc(t[2]) + '</strong></td><td data-label="Vendor signing rate"><strong>' + agrEsc(t[3]) + '</strong></td></tr>'; }).join('')
     + '</tbody></table></div></section>'
     + '<section class="agr-rate-section" aria-labelledby="agr-website-plans"><h2 id="agr-website-plans">Website Plans</h2>'
-    + '<p class="agr-lead">Each plan has its own Account Executive commission.</p><div class="agr-rate-plans">'
-    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-commission"><span>AE commission</span><strong>' + agrEsc(p.commission) + '</strong></p><p class="agr-rate-price">' + agrEsc(p.price) + '</p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
+    + '<p class="agr-lead">Each plan has its own Sales Representative commission.</p><div class="agr-rate-plans">'
+    + plans.map(function(p) { return '<div><h3>' + agrEsc(p.name) + '</h3><p class="agr-rate-commission"><span>Sales Representative commission</span><strong>' + agrEsc(p.commission) + '</strong></p><p class="agr-rate-price">' + agrEsc(p.price) + '</p><ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></div>'; }).join('')
     + '</div><p class="agr-lead">Commission is paid when the customer\'s payment is received.</p></section>';
 }
 
 function agrSalesTabs(title, cls, deals, requested, password, status) {
   const active = agrSalesTab(requested, password != null);
-  const tabs = [['deals', 'Deals', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
-  if (password != null) tabs.push(['password', 'Change password', password]);
+  const tabs = [['deals', 'Transactions', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
   const href = function(id) {
     const q = new URLSearchParams();
     if (status) q.set('status', status);
@@ -962,7 +961,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab) {
     ${agrRepDealTable(deals, commByDeal)}
     ${await agrSignLinksHtml(env, deals, origin)}
 `;
-  const passwordBody = `    <h2>Change password</h2>
+  const passwordBody = `    <h1>Change password</h1>
     <form class="agr-form" method="post" action="/admin/deals/password">
       <label class="wide"><span>Current password</span><input type="password" name="current" required minlength="10" maxlength="200" autocomplete="current-password"></label>
       <label><span>New password</span><input type="password" name="password" required minlength="10" maxlength="200" autocomplete="new-password"></label>
@@ -972,7 +971,8 @@ async function agrRepHome(env, who, msg, origin, requestedTab) {
 `;
   const isPasswordTab = agrSalesTab(requestedTab, true) === 'password';
   const passwordPanel = (isPasswordTab && msg ? '<p class="msg" role="status">' + agrEsc(msg) + '</p>' : '') + passwordBody;
-  return agrAdminShell('Sales', 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, passwordPanel, ''), isPasswordTab ? '' : msg);
+  if (isPasswordTab) return agrAdminShell('Change password', 'deals', '<div class="agr-rep agr-sales" id="agr-panel-password" data-password-view>' + passwordPanel + '</div>', '');
+  return agrAdminShell('Sales', 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, ''), msg);
 }
 
 async function agreementsAdmin(req, env, url, p, who) {
@@ -1006,7 +1006,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Rep</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
@@ -1123,7 +1123,7 @@ async function agreementsAdmin(req, env, url, p, who) {
         <div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
         <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>
-        <div><dt>Rep</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
+        <div><dt>Sales Representative</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
         <div class="wide"><dt>Stripe</dt><dd>${agrEsc(agrStripeLabel(env))}${stripeBits.length ? '. ' + stripeBits.join(', ') : ''}</dd></div>
       </dl>
       ${frozen}
@@ -1163,7 +1163,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     sql += ' ORDER BY c.id DESC LIMIT 300';
     const rows = (await env.DB.prepare(sql).all()).results || [];
     const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Rep</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Sales Representative</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
     const pay = `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>`;
     const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}${table}${pay}`;
     return agrAdminShell('Commissions', 'deals', body, msg);

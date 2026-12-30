@@ -575,10 +575,10 @@ async function usersRemove(env, email) {
 }
 function usersRejectOwnerChange() { return { ok: false, error: 'Only matt@sbridgemedia.com can manage users, and that access cannot be removed.' }; }
 
-function usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements) {
+function usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements, passwordView = false) {
   if (!isOwner && canAgreements) {
-    const on = path === '/admin' || path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements');
-    return `<a href="/admin/deals"${on ? ' class="on" aria-current="page"' : ''}>Sales</a>`;
+    const on = !passwordView && (path === '/admin' || path.startsWith('/admin/deals') || path.startsWith('/admin/commissions') || path.startsWith('/admin/agreements'));
+    return `<a href="/admin/deals"${on ? ' class="on" aria-current="page"' : ''}>Sales</a><a href="/admin/deals?tab=password"${passwordView ? ' class="on" aria-current="page"' : ''}>Change password</a>`;
   }
   const items = [['CRM', '/admin/crm', 'crmapp'], ['Home', '/admin', 'subs'], ['Contacts', '/admin/contacts', 'contacts'], ['Calendar', '/admin/calendar', 'calendar'], ['Tickets', '/admin/tickets', 'tickets'], ['KPIs', '/admin/kpis', 'kpis'], ['Signings', '/admin/signings', 'signings']];
   if (canInvoices) items.push(['Jobs', '/admin/jobs', 'jobs'], ['Invoices', '/admin/invoices', 'invoices']);
@@ -595,7 +595,7 @@ async function usersDecorateHtml(html, who, env, path) {
   const canPerms = isOwner || await usersHas(who, env, 'permissions');
   const canInvoices = isOwner || await usersHas(who, env, 'invoices');
   const canAgreements = isOwner || await usersHas(who, env, 'agreements');
-  let out = html.replace(/<nav aria-label="Admin">[\s\S]*?<\/nav>/, `<nav aria-label="Admin">${usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements)}</nav>`);
+  let out = html.replace(/<nav aria-label="Admin">[\s\S]*?<\/nav>/, `<nav aria-label="Admin">${usersNavItems(canPerms, isOwner, path, canInvoices, canAgreements, path === '/admin/deals' && html.includes('data-password-view>'))}</nav>`);
   if (!isOwner && canAgreements) {
     out = out.replace('<a class="logo" href="/admin">', '<a class="logo" href="/admin/deals">');
     out = out.replace('>Site ↗</a>', '>Site</a>');
@@ -4074,7 +4074,7 @@ const CRM_BOARD_JS = "(function(){\n  var board = document.getElementById('proj-
 const CRM_ROLES = [
   { key: 'administrator', label: 'Administrator' },
   { key: 'manager', label: 'Manager' },
-  { key: 'sales_rep', label: 'Sales Rep' },
+  { key: 'sales_rep', label: 'Sales Representative' },
   { key: 'media', label: 'Photographer / Videographer' },
   { key: 'employee', label: 'General Employee' },
 ];

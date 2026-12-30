@@ -382,7 +382,11 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Send an agreement'), 'rep screen missing the send form');
   assert(salesHtml.includes('name="customer_name"') && salesHtml.includes('name="customer_email"') && salesHtml.includes('name="plan_key"'), 'rep send form is missing required fields');
   assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
-  assert(salesHtml.includes('Change password') && salesHtml.includes('action="/admin/deals/password"'), 'rep screen missing change password');
+  assert(salesHtml.includes('href="/admin/deals?tab=password"') && !salesHtml.includes('id="agr-tab-password"'), 'rep screen navigation missing change password');
+  assert(salesHtml.includes('>Transactions</a>'), 'rep screen missing Transactions tab');
+  assert(salesHtml.includes('<span>Sales Representative commission</span>') && !salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen has incorrect commission label');
+  const passwordPage = await (await fetch(base3 + '/admin/deals?tab=password', { headers: { cookie: repCookie } })).text();
+  assert(passwordPage.includes('action="/admin/deals/password"'), 'rep password screen missing password form');
   assert(salesHtml.includes('Base Plan commission is $300'), 'rep screen missing the Base Plan commission');
   assert(!salesHtml.includes('>Users<') && !salesHtml.includes('>Permissions<') && !salesHtml.includes('Setup guide') && !salesHtml.includes('>CRM<'), 'rep nav still shows owner sections');
   assert(!salesHtml.includes('Agreement template') && !salesHtml.includes('Commission settings'), 'rep screen still shows owner agreement tools');
@@ -490,12 +494,12 @@ async function signStripe(secret, payload) {
 
   const ownerDeals = await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } });
   const ownerHtml = await ownerDeals.text();
-  assert(ownerHtml.includes('Commission by rep'), 'owner deals view missing the all-reps commission summary');
+  assert(ownerHtml.includes('Commission by Sales Representative'), 'owner deals view missing the all-reps commission summary');
   assert(ownerHtml.includes('alex@example.com') && ownerHtml.includes('blair@example.com'), 'owner summary missing rep rows');
   assert(ownerHtml.includes('>Users<') && ownerHtml.includes('Setup guide'), 'owner nav lost Users or Setup guide');
   assert(ownerHtml.includes('>Commission Rate</a>') && ownerHtml.includes('Creator Signing Rates'), 'owner screen missing Commission Rate tab');
   const ownerComm = await (await fetch(base3 + '/admin/commissions', { headers: { cookie: ownerCookie3 } })).text();
-  assert(ownerComm.includes('Commission by rep'), 'owner commissions view missing the all-reps summary');
+  assert(ownerComm.includes('Commission by Sales Representative'), 'owner commissions view missing the all-reps summary');
 
   server3.close();
 
