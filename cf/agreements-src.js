@@ -104,6 +104,64 @@ Date: {{date}}
 
 SouthBridge Media LLC, Authorized Representative
 `;
+const AGR_VENDOR_TITLE = 'Vendor Creator Agreement';
+const AGR_VENDOR_BODY = `SouthBridge Media
+VENDOR CREATOR AGREEMENT
+Non-Exclusive Representation
+
+This Vendor Creator Agreement (this "Agreement") is entered into as of the date it is last signed below (the "Effective Date") by and between SouthBridge Media, LLC, a Florida limited liability company ("SouthBridge"), and {{creator_name}} ("Creator"), who publishes content under the brand {{brand}} ({{handle}}). If Creator signs through a company, "Creator" includes both the company and the individual creator, who signs below and is personally bound by this Agreement. The Parties agree as follows:
+
+1. DEFINITIONS
+1.1 Brand Deal. "Brand Deal" means any agreement under which a brand or business pays or provides value to Creator for social media or digital content, including sponsored posts and videos, ambassadorships, endorsements, affiliate or discount-code programs, and licenses of Creator's content or likeness for advertising.
+1.2 SouthBridge Deal. "SouthBridge Deal" means a Brand Deal, including any renewal or extension, with a brand that SouthBridge introduces to Creator, pitches for Creator, or negotiates with for Creator during the Term (a "SouthBridge Brand"). SouthBridge will tell Creator in writing, which may be by email or text, which brands it is pitching. If Creator was already in discussions with one of them, Creator may say so in writing within three (3) business days, and that brand is not a SouthBridge Brand.
+1.3 Gross Compensation. "Gross Compensation" means all cash paid or payable under a Brand Deal, before any deduction other than sales or value-added taxes, plus the fair market value of any non-cash value Creator accepts in place of cash, other than products provided only for use in the content.
+
+2. NON-EXCLUSIVE REPRESENTATION
+2.1 Appointment and Services. Creator appoints SouthBridge as a non-exclusive representative for Brand Deals, and SouthBridge shall use reasonable efforts to pitch Creator to brands, negotiate SouthBridge Deals, coordinate deliverables, and collect payments. Creator remains free to book its own Brand Deals and to work with other managers or agencies, and SouthBridge earns nothing on Brand Deals that are not SouthBridge Deals. SouthBridge does not guarantee any income or number of deals, and its services are limited to social media and digital brand partnerships, not television, film, radio, music, theater, live performance, or modeling.
+2.2 Creator's Approval. Creator has final approval over every brand, deal, and piece of content. SouthBridge shall not accept any offer, sign any agreement, or otherwise commit Creator without Creator's approval, and shall give Creator a copy of every signed SouthBridge Deal.
+
+3. COMMISSION AND PAYMENTS
+3.1 Commission. SouthBridge shall receive thirty percent (30%) of the Gross Compensation from every SouthBridge Deal, whenever paid. After this Agreement ends, SouthBridge shall also receive its commission on any Brand Deal with a SouthBridge Brand entered into within six (6) months, and any renewal of a SouthBridge Deal entered into within twelve (12) months, after the Term ends.
+3.2 Payments. Unless the Parties agree otherwise in writing, each brand shall pay all compensation under a SouthBridge Deal to SouthBridge, which shall hold Creator's share in an account separate from its operating funds and pay it to Creator, less SouthBridge's commission and any approved expenses, within thirty (30) days after the payment clears, with a statement. Bank and transfer fees for sending funds to Creator are deducted from Creator's share at cost. If a brand pays Creator directly, Creator shall pay SouthBridge's commission within ten (10) business days after receiving the payment.
+3.3 Expenses and Taxes. Third-party costs for a specific deal, such as production, travel, or shipping, may be deducted from its proceeds only with Creator's advance written approval. Each Party is responsible for its own taxes, and Creator shall provide a completed IRS Form W-9 or W-8, as applicable.
+
+4. TERM
+4.1 This Agreement begins on the Effective Date and continues until either Party ends it on thirty (30) days' written notice, which may be given by email or text (the "Term"). Ending this Agreement does not affect commissions under Section 3, payment obligations, or any deal already signed, which shall be completed as agreed.
+
+5. CREATOR'S RESPONSIBILITIES
+5.1 Performance. Creator shall perform each SouthBridge Deal Creator approves, deliver content on time, comply with the brand's reasonable requirements, including any exclusivity or content restrictions SouthBridge summarizes for Creator before approval, and clearly disclose paid content as advertising as required by law and platform rules. Creator is responsible for any permit required to publish paid content where Creator lives or posts.
+5.2 No Circumvention. During the Term and for six (6) months after it ends, Creator shall not negotiate or enter into a Brand Deal with a SouthBridge Brand in a way that avoids SouthBridge or its commission.
+5.3 Sole Responsibility. Creator is solely responsible for Creator's content, statements, and conduct. SouthBridge is not a party to any Brand Deal, acts only as Creator's agent when it negotiates or collects payment, and need not return any commission already paid if a brand cancels, withholds payment, or seeks a refund because of Creator's breach or conduct.
+5.4 Representations. Creator represents that Creator is at least eighteen (18) years old and is not bound by any exclusive representation agreement or other agreement that conflicts with this Agreement.
+
+6. OWNERSHIP, CONFIDENTIALITY, AND RELATIONSHIP
+6.1 Creator's Property. Creator owns Creator's accounts, content, name, and likeness. During the Term, Creator grants SouthBridge a non-exclusive, royalty-free license to use Creator's name, approved images, account statistics, and published content to promote Creator to brands and to identify Creator as a SouthBridge client.
+6.2 Confidentiality. Each Party shall keep confidential the terms of each Brand Deal and the other Party's rates and non-public business information, except as required by law or to obtain professional advice in confidence.
+6.3 Relationship; No Legal Advice. The Parties are independent contractors. SouthBridge does not provide legal or tax advice. Creator acknowledges that a SouthBridge member is a Florida attorney acting only in a business capacity, not as Creator's attorney; that no attorney-client relationship exists; and that Creator has been advised to obtain its own legal and tax advice.
+
+7. LIABILITY AND GENERAL TERMS
+7.1 Liability. Except for amounts owed under Section 3, (a) neither Party is liable for indirect or consequential damages or lost profits, and (b) SouthBridge's total liability shall not exceed the commissions it received from Creator in the prior twelve (12) months. Each Party shall defend and indemnify the other against third-party claims arising from its breach and, in Creator's case, from Creator's content, conduct, or performance of any Brand Deal, including reasonable attorneys' fees.
+7.2 General. Florida law governs this Agreement, and any action shall be brought in the state courts in Pinellas County, Florida, where the prevailing Party may recover its reasonable attorneys' fees. Notices may be given by email, text, or messaging app to the contact details below. Only SouthBridge may assign this Agreement, and only to a successor to its business. The English version controls. This is the entire agreement on its subject, may be amended only in a signed writing, and is enforced to the maximum extent permitted. Sections 3, 5.2, 5.3, 6, and 7 survive the end of the Term. It may be signed electronically and in counterparts.
+
+Signed as of the Effective Date.
+
+SOUTHBRIDGE MEDIA, LLC
+By: _________________________________ Date: ______________
+Name: Matthew Morrow, Member
+By: _________________________________ Date: ______________
+Name: Adam Vanderloop, Member
+
+CREATOR
+Signature: _________________________________ Date: ______________
+Name: {{creator_name}}
+Company / Social Media Brand: {{brand}} ({{handle}})
+Email: {{email}}
+Phone: {{phone}}
+
+Page 1 of 3    Creator initials: ______
+Page 2 of 3    Creator initials: ______
+Page 3 of 3    Creator initials: ______
+`;
 
 const AGR_CSS = `
 .agr-focus a:focus-visible,.agr-focus button:focus-visible,.agr-focus input:focus-visible,.agr-focus select:focus-visible,.agr-focus textarea:focus-visible,.agr-focus canvas:focus-visible,.agr-focus summary:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
@@ -116,6 +174,9 @@ const AGR_CSS = `
 .agr-actions a.sec,.agr-btn.sec{background:#fff;color:var(--ink)}
 .agr-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;max-width:720px}
 .agr-form .wide{grid-column:1/-1}
+.agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
+.agr-fields[hidden]{display:none}
+.agr-fields .wide{grid-column:1/-1}
 .agr-form textarea, .agr-form select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--stone);border-radius:10px;background:var(--paper)}
 .agr-note{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .agr-tl{list-style:none;margin:0;padding:0}
@@ -243,6 +304,27 @@ const AGR_JS = `
   });
 })();
 
+(function(){
+  var selects = document.querySelectorAll('select[data-agr-kind]');
+  function sync(sel){
+    var vendor = sel.value === 'vendor';
+    var form = sel.form;
+    if (!form) return;
+    form.querySelectorAll('[data-agr-fields]').forEach(function(box){
+      var on = box.getAttribute('data-agr-fields') === (vendor ? 'vendor' : 'plan');
+      box.hidden = !on;
+      box.querySelectorAll('input,select,textarea').forEach(function(el){
+        el.disabled = !on;
+        if (el.getAttribute('data-agr-required') === '1') el.required = on;
+      });
+    });
+  }
+  selects.forEach(function(sel){
+    sel.addEventListener('change', function(){ sync(sel); });
+    sync(sel);
+  });
+})();
+
 `;
 
 function agrNow() { return new Date().toISOString(); }
@@ -265,14 +347,22 @@ function agrSigningLabel(deal) {
   if (deal.status === 'viewed') return 'Viewed';
   return 'Sent';
 }
+function agrIsVendor(deal) { return !!(deal && (deal.plan_key === 'vendor' || deal === 'vendor')); }
+function agrTypeName(deal) {
+  if (agrIsVendor(deal)) return 'Vendor Creator Agreement';
+  const key = deal && deal.plan_key ? deal.plan_key : deal;
+  return (AGR_PLANS[key] || {}).name || key || '';
+}
 function agrPaymentLabel(deal) {
   if (!deal) return '';
+  if (agrIsVendor(deal)) return 'N/A';
   if (deal.status === 'void') return 'Void';
   if (deal.status === 'past_due') return 'Past due';
   if (deal.paid_at || deal.status === 'paid' || deal.status === 'active') return 'Paid';
   return 'Unpaid';
 }
 function agrCommissionLabel(deal, comm) {
+  if (agrIsVendor(deal)) return 'N/A';
   if (!deal || deal.status === 'void') return 'Void';
   if (comm && comm.status === 'paid') return 'Paid';
   if (comm && comm.status === 'owed') return 'Payable';
@@ -325,6 +415,12 @@ async function agrEnsure(env) {
   } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE contacts ADD COLUMN owner_email TEXT').run(); } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN sign_token_enc TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN customer_phone TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN social_handle TEXT').run(); } catch (_) {}
+  const vendorTpl = await env.DB.prepare(`SELECT id FROM agreement_templates WHERE slug = 'vendor-creator'`).first();
+  if (!vendorTpl) {
+    await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('vendor-creator', ?, ?, 'system', ?)`).bind(AGR_VENDOR_TITLE, AGR_VENDOR_BODY, agrNow()).run();
+  }
 }
 
 async function agrSetting(env, key, fallback) {
@@ -332,6 +428,7 @@ async function agrSetting(env, key, fallback) {
   return row && row.value != null ? String(row.value) : fallback;
 }
 async function agrPlan(env, key) {
+  if (key === 'vendor') return { key: 'vendor', name: 'Vendor Creator Agreement', setup_cents: 0, monthly_cents: 0, commission_cents: 0, includes: '' };
   const plan = AGR_PLANS[key];
   if (!plan) return null;
   if (key === 'full') {
@@ -369,23 +466,59 @@ async function agrDealByTokenHash(env, hash) {
   return env.DB.prepare('SELECT * FROM agreement_deals WHERE token_hash = ?').bind(hash).first();
 }
 
+function agrHandle(raw) {
+  let handle = String(raw || '').trim().replace(/\s+/g, '');
+  if (!handle) return '';
+  if (handle.charAt(0) !== '@') handle = '@' + handle;
+  return handle.slice(0, 80);
+}
+function agrPhoneOk(phone) {
+  const value = String(phone || '').trim();
+  return value.length >= 7 && value.length <= 40 && /^[+0-9().\-\s]+$/.test(value);
+}
 function agrFill(template, deal, plan) {
   const date = new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'long', day: 'numeric' });
+  const handle = agrHandle(deal.social_handle);
   const map = {
     customer_name: deal.customer_name,
     business_name: deal.business_name,
-    plan_name: plan.name,
+    plan_name: plan && plan.name,
     setup_price: agrMoney(deal.setup_cents),
     monthly_price: agrMoney(deal.monthly_cents) + ' per month',
     date,
-    includes: plan.includes,
+    includes: plan && plan.includes,
+    creator_name: deal.customer_name,
+    brand: deal.business_name,
+    handle,
+    email: deal.customer_email,
+    phone: deal.customer_phone,
   };
   return String(template || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => (map[k] != null ? String(map[k]) : ''));
 }
 
-async function agrTemplate(env) {
+async function agrTemplate(env, deal) {
   await agrEnsure(env);
-  return env.DB.prepare(`SELECT * FROM agreement_templates WHERE slug = 'website-plan'`).first();
+  const slug = agrIsVendor(deal) ? 'vendor-creator' : 'website-plan';
+  return env.DB.prepare('SELECT * FROM agreement_templates WHERE slug = ?').bind(slug).first();
+}
+function agrKindOptions() {
+  return '<option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option><option value="vendor">Vendor Creator Agreement</option>';
+}
+function agrSendFieldsHtml(requirePlan) {
+  const planReq = requirePlan ? ' data-agr-required="1" required' : '';
+  return `<label class="wide"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
+    <div class="agr-fields" data-agr-fields="plan">
+      <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name"${planReq}></label>
+      <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email"${planReq}></label>
+      <label class="wide"><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
+    </div>
+    <div class="agr-fields" data-agr-fields="vendor" hidden>
+      <label><span>Creator legal name</span><input name="creator_name" maxlength="160" autocomplete="name" data-agr-required="1"></label>
+      <label><span>Company / Social Media Brand name</span><input name="brand_name" maxlength="160" autocomplete="organization" data-agr-required="1"></label>
+      <label><span>Social handle</span><input name="social_handle" maxlength="80" placeholder="@handle" data-agr-required="1"></label>
+      <label><span>Email</span><input type="email" name="creator_email" maxlength="200" autocomplete="email" data-agr-required="1"></label>
+      <label class="wide"><span>Phone</span><input type="tel" name="creator_phone" maxlength="40" autocomplete="tel" data-agr-required="1"></label>
+    </div>`;
 }
 
 async function agrStoreFile(env, key, bytes, contentType) {
@@ -437,8 +570,8 @@ function agrBuildPdf(deal, plan) {
     'Consent: ' + (deal.consent_text || ''),
     'Consent recorded at (UTC): ' + (deal.consent_at || ''),
     'SHA-256 of frozen agreement: ' + (deal.rendered_sha256 || ''),
-    'Plan: ' + plan.name,
-    'All sales are final. Commission is paid when the money is received.',
+    agrIsVendor(deal) ? 'Agreement: Vendor Creator Agreement' : 'Plan: ' + plan.name,
+    agrIsVendor(deal) ? 'This Vendor Creator Agreement has no website plan payment.' : 'All sales are final. Commission is paid when the money is received.',
   ];
   const pages = [];
   const chunk = 46;
@@ -720,6 +853,7 @@ async function agrCreateCheckout(env, deal, origin) {
 }
 
 async function agrCreateCommission(env, deal, invoiceId) {
+  if (agrIsVendor(deal)) return null;
   const existing = await env.DB.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').bind(deal.id).first();
   if (existing) return existing;
   const amount = Number(deal.commission_cents || 0);
@@ -756,7 +890,7 @@ async function agreementsStripeEvent(env, event) {
   if (type === 'checkout.session.completed') deal = await agrFindDealForStripe(env, obj);
   else if (type === 'invoice.paid' || type === 'invoice.payment_failed') deal = await agrFindDealForStripe(env, obj);
   if (!deal) return { handled: false };
-  if (deal.status === 'void') return { handled: true };
+  if (deal.status === 'void' || agrIsVendor(deal)) return { handled: true };
   const now = agrNow();
   if (type === 'checkout.session.completed') {
     const sub = typeof obj.subscription === 'string' ? obj.subscription : '';
@@ -831,7 +965,7 @@ async function agrCommissionMap(env, who, ownOnly) {
 function agrCommissionTotals(deals, commByDeal) {
   let paid = 0, owed = 0, pending = 0;
   for (const deal of deals || []) {
-    if (deal.status === 'void') continue;
+    if (deal.status === 'void' || agrIsVendor(deal)) continue;
     const comm = commByDeal.get(deal.id);
     const amount = comm ? Number(comm.amount_cents || 0) : Number(deal.commission_cents || 0);
     if (comm && comm.status === 'paid') paid += amount;
@@ -849,8 +983,8 @@ function agrRepDealTable(deals, commByDeal) {
   if (!deals.length) return `<p class="empty">No agreements sent yet.</p>`;
   return `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Signing</th><th>Payment</th><th>Commission</th><th>Commission status</th></tr></thead><tbody>${deals.map((d) => {
     const comm = commByDeal.get(d.id);
-    const amount = comm ? comm.amount_cents : d.commission_cents;
-    return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.customer_email)}</td><td data-label="Plan">${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td data-label="Signing">${agrEsc(agrSigningLabel(d))}</td><td data-label="Payment">${agrEsc(agrPaymentLabel(d))}</td><td data-label="Commission">${agrEsc(agrMoney(amount))}</td><td data-label="Commission status">${agrEsc(agrCommissionLabel(d, comm))}</td></tr>`;
+    const amount = agrIsVendor(d) ? 'N/A' : agrMoney(comm ? comm.amount_cents : d.commission_cents);
+    return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.customer_email)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Signing">${agrEsc(agrSigningLabel(d))}</td><td data-label="Payment">${agrEsc(agrPaymentLabel(d))}</td><td data-label="Commission">${agrEsc(amount)}</td><td data-label="Commission status">${agrEsc(agrCommissionLabel(d, comm))}</td></tr>`;
   }).join('')}</tbody></table>`;
 }
 
@@ -861,6 +995,7 @@ async function agrOwnerRepSummaryHtml(env) {
   for (const row of comms) byDeal.set(row.deal_id, row);
   const reps = new Map();
   for (const deal of deals) {
+    if (agrIsVendor(deal)) continue;
     const email = String(deal.rep_email || '').toLowerCase();
     if (!reps.has(email)) reps.set(email, { email, deals: 0, pending: 0, owed: 0, paid: 0 });
     const row = reps.get(email);
@@ -954,10 +1089,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
     <h2>Send an agreement</h2>
     <form class="agr-form" method="post" action="/admin/deals/new">
       ${fromField}
-      <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name" required></label>
-      <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email" required></label>
-      <label class="wide"><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
-      <label class="wide"><span>Plan</span><select name="plan_key" required><option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option></select></label>
+      ${agrSendFieldsHtml(true)}
       <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
     </form>
     <h2>Your agreements</h2>
@@ -1014,7 +1146,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
     const status = url.searchParams.get('status') || '';
     const rows = await agrListDeals(env, who, status);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc((AGR_PLANS[d.plan_key] || {}).name || d.plan_key)}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc(agrTypeName(d))}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
@@ -1029,11 +1161,8 @@ async function agreementsAdmin(req, env, url, p, who) {
     const opts = contacts.map((c) => `<option value="${c.id}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
     const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. The customer receives a signing link by email. The link expires and cannot be guessed.</p>
       <form class="agr-form" method="post" action="/admin/deals/new">
+        ${agrSendFieldsHtml(false)}
         <label class="wide"><span>Existing customer</span><select name="contact_id"><option value="">Create a new customer</option>${opts}</select></label>
-        <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name"></label>
-        <label><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
-        <label class="wide"><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email"></label>
-        <label class="wide"><span>Plan</span><select name="plan_key" required><option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option></select></label>
         <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
       </form>`;
     return agrAdminShell('Send an agreement', 'deals', body, msg);
@@ -1042,9 +1171,12 @@ async function agreementsAdmin(req, env, url, p, who) {
   if (p === '/admin/deals/new' && req.method === 'POST') {
     const b = await readBody(req);
     let contactId = Number(b.contact_id || 0) || null;
-    let name = String(b.customer_name || '').trim().slice(0, 160);
-    let business = String(b.business_name || '').trim().slice(0, 160);
-    let email = String(b.customer_email || '').trim().toLowerCase().slice(0, 200);
+    const vendor = String(b.plan_key || '') === 'vendor';
+    let name = String((vendor ? b.creator_name : b.customer_name) || '').trim().slice(0, 160);
+    let business = String((vendor ? b.brand_name : b.business_name) || '').trim().slice(0, 160);
+    let email = String((vendor ? b.creator_email : b.customer_email) || '').trim().toLowerCase().slice(0, 200);
+    const phone = vendor ? String(b.creator_phone || '').trim().slice(0, 40) : '';
+    const handle = vendor ? agrHandle(b.social_handle) : '';
     const fromSales = owner && String(b.from || '') === 'sales';
     if (contactId) {
       const c = await env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(contactId).first();
@@ -1062,13 +1194,17 @@ async function agreementsAdmin(req, env, url, p, who) {
     const plan = await agrPlan(env, String(b.plan_key || ''));
     if (!business) business = name;
     const sendBack = owner ? (fromSales ? '/admin/sales' : '/admin/deals/new') : '/admin/deals';
-    if (!plan || !name || !business || !agrEmailOk(email)) {
+    if (vendor) {
+      if (!plan || !name || !business || !handle || !agrEmailOk(email) || !agrPhoneOk(phone)) {
+        return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the creator legal name, brand, social handle, a valid email, and a phone number.') } });
+      }
+    } else if (!plan || !name || !business || !agrEmailOk(email)) {
       return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the customer name, a valid email, and a plan.') } });
     }
     if (!contactId) {
       const now = agrNow();
-      const ins = await env.DB.prepare('INSERT INTO contacts (name, company, email, type, stage, source, owner_email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .bind(name, business, email, 'brand', 'proposal', 'agreement', String(who.email || '').toLowerCase(), now, now).run();
+      const ins = await env.DB.prepare('INSERT INTO contacts (name, company, email, phone, social, type, stage, source, owner_email, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(name, business, email, phone || null, handle || null, 'brand', 'proposal', 'agreement', String(who.email || '').toLowerCase(), now, now).run();
       contactId = ins.meta.last_row_id;
     }
     const token = agrToken();
@@ -1078,13 +1214,15 @@ async function agreementsAdmin(req, env, url, p, who) {
     const exp = new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
     const now = agrNow();
     const publicId = agrPublicId();
-    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sign_token_enc, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(publicId, contactId, name, business, email, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, tokenEnc, now, now, now).run();
+    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, customer_phone, social_handle, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sign_token_enc, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(publicId, contactId, name, business, email, phone || null, handle || null, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, tokenEnc, now, now, now).run();
     const dealId = ins.meta.last_row_id;
     await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
     const origin = usersOrigin(url);
     const link = origin + '/agreement/' + token;
-    const mail = await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
+    const mail = vendor
+      ? await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
+      : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
     if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
     const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and send it to the customer.';
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
@@ -1122,7 +1260,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     const voidForm = deal.status !== 'void' && deal.status !== 'sent' && deal.status !== 'viewed' ? '' : '';
     const canVoid = deal.status !== 'void';
     const body = `<h1>${agrEsc(deal.customer_name)}</h1>
-      <p class="agr-lead">${agrEsc(deal.business_name)}, ${agrEsc(deal.customer_email)}, ${agrEsc((AGR_PLANS[deal.plan_key] || {}).name || deal.plan_key)}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
+      <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}, ${agrEsc(agrTypeName(deal))}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
       <div class="agr-actions">
         ${owner ? '<a class="agr-btn sec" href="/admin/sales">Back to sales</a>' : ''}
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
@@ -1130,11 +1268,11 @@ async function agreementsAdmin(req, env, url, p, who) {
       </div>
       ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<h2>Signing link</h2>${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}` : `<h2>Signing link</h2><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`)}
       <dl>
-        <div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
+        ${agrIsVendor(deal) ? `<div><dt>Payment</dt><dd>N/A</dd></div><div><dt>Commission</dt><dd>N/A</dd></div>` : `<div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
-        <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>
+        <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>`}
         <div><dt>Sales Representative</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
-        <div class="wide"><dt>Stripe</dt><dd>${agrEsc(agrStripeLabel(env))}${stripeBits.length ? '. ' + stripeBits.join(', ') : ''}</dd></div>
+        ${agrIsVendor(deal) ? '' : `<div class="wide"><dt>Stripe</dt><dd>${agrEsc(agrStripeLabel(env))}${stripeBits.length ? '. ' + stripeBits.join(', ') : ''}</dd></div>`}
       </dl>
       ${frozen}
       <h2>Timeline</h2>
@@ -1253,7 +1391,7 @@ async function agreementsPublic(req, env, url, p) {
     return new Response(agrPublicDoc('Agreement', '<main id="main" class="agr-sign"><h1>This signing link has expired</h1><p>Ask your SouthBridge Media contact to send a new agreement.</p></main>', nonce), { status: 410, headers: agrPublicHeaders(nonce) });
   }
   const plan = await agrPlan(env, deal.plan_key);
-  const tpl = await agrTemplate(env);
+  const tpl = await agrTemplate(env, deal);
 
   if (!action && req.method === 'GET') {
     if (deal.status === 'sent') {
@@ -1265,7 +1403,7 @@ async function agreementsPublic(req, env, url, p) {
     const body = `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
       <p class="agr-lead">Please read the agreement, consent to electronic records, and type your full legal name to sign.</p>
       <div class="agr-doc">${agrEsc(rendered)}</div>
-      ${signed ? `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p><p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>` : `
+      ${signed ? `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p>${agrIsVendor(deal) ? '<p>This Vendor Creator Agreement is signed. There is no payment step.</p>' : `<p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>`}` : `
       <form method="post" action="/agreement/${token}/sign">
         <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
         <label><span>Full legal name</span><input name="signer_name" required maxlength="160" autocomplete="name"></label>
@@ -1279,7 +1417,7 @@ async function agreementsPublic(req, env, url, p) {
   }
 
   if (action === 'sign' && req.method === 'POST') {
-    if (deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
+    if (deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token + (agrIsVendor(deal) ? '' : '/pay') } });
     const b = await readBody(req);
     const consent = String(b.consent || '') === '1';
     const signer = String(b.signer_name || '').trim().slice(0, 160);
@@ -1306,16 +1444,19 @@ async function agreementsPublic(req, env, url, p) {
     await agrStoreFile(env, key, pdfBytes, 'application/pdf');
     await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
     await agrEvent(env, deal.id, 'signed', 'Signed by ' + signer + '. Hash ' + sha + '.', signer);
-    const mailText = 'Attached is the signed SouthBridge Media website plan agreement for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
+    const mailText = 'Attached is the signed SouthBridge Media ' + (agrIsVendor(frozen) ? 'Vendor Creator Agreement' : 'website plan agreement') + ' for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
     const customerMail = await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
     if (!customerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to customer failed: ' + customerMail.error, frozen.customer_email);
-    const ownerMail = await agrSendEmail(env, AGR_OWNER, 'Signed website plan agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+    const ownerMail = await agrSendEmail(env, AGR_OWNER, (agrIsVendor(frozen) ? 'Signed Vendor Creator Agreement: ' : 'Signed website plan agreement: ') + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
     if (!ownerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to owner failed: ' + ownerMail.error, AGR_OWNER);
-    return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
+    return new Response(null, { status: 303, headers: { location: '/agreement/' + token + (agrIsVendor(frozen) ? '' : '/pay') } });
   }
 
   if (action === 'pay' && (req.method === 'GET' || req.method === 'POST')) {
     if (!deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
+    if (agrIsVendor(deal)) {
+      return new Response(agrPublicDoc('Agreement signed', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>This Vendor Creator Agreement is signed. There is no payment step.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
+    }
     if (!agrStripeReady(env)) {
       return new Response(agrPublicDoc('Agreement signed', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>Payment link will follow. Card details are never collected on this website.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
     }

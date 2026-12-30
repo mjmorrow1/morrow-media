@@ -381,6 +381,8 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Paid') && salesHtml.includes('Owed') && salesHtml.includes('Pending'), 'rep screen missing commission totals');
   assert(salesHtml.includes('Send an agreement'), 'rep screen missing the send form');
   assert(salesHtml.includes('name="customer_name"') && salesHtml.includes('name="customer_email"') && salesHtml.includes('name="plan_key"'), 'rep send form is missing required fields');
+  assert(salesHtml.indexOf('name="plan_key"') < salesHtml.indexOf('name="customer_name"'), 'rep agreement dropdown is not above the text boxes');
+  assert(salesHtml.includes('Vendor Creator Agreement') && salesHtml.includes('name="creator_name"') && salesHtml.includes('name="social_handle"') && salesHtml.includes('name="creator_phone"'), 'rep send form missing Vendor Creator Agreement fields');
   assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
   assert(salesHtml.includes('href="/admin/deals?tab=password"') && !salesHtml.includes('id="agr-tab-password"'), 'rep screen navigation missing change password');
   assert(salesHtml.includes('>Transactions</a>'), 'rep screen missing Transactions tab');
@@ -506,6 +508,8 @@ async function signStripe(secret, payload) {
   assert(ownerSalesHtml.includes('Paid') && ownerSalesHtml.includes('Owed') && ownerSalesHtml.includes('Pending'), 'owner sales screen missing commission totals');
   assert(ownerSalesHtml.includes('Send an agreement') && ownerSalesHtml.includes('name="from" value="sales"'), 'owner sales screen missing the send form');
   assert(ownerSalesHtml.includes('name="customer_name"') && ownerSalesHtml.includes('name="customer_email"') && ownerSalesHtml.includes('name="plan_key"'), 'owner sales form is missing required fields');
+  assert(ownerSalesHtml.indexOf('name="plan_key"') < ownerSalesHtml.indexOf('name="customer_name"'), 'owner agreement dropdown is not above the text boxes');
+  assert(ownerSalesHtml.includes('Vendor Creator Agreement') && ownerSalesHtml.includes('Creator legal name') && ownerSalesHtml.includes('Company / Social Media Brand name'), 'owner sales form missing Vendor Creator Agreement fields');
   assert(ownerSalesHtml.includes('Your agreements'), 'owner sales screen missing agreement status list');
   assert(ownerSalesHtml.includes('>Transactions</a>') && ownerSalesHtml.includes('href="/admin/sales?tab=commission-rate"'), 'owner sales screen missing Transactions or Commission Rate tabs');
   assert(ownerSalesHtml.includes('Creator Signing Rates'), 'owner sales screen missing Commission Rate content');
@@ -535,6 +539,50 @@ async function signStripe(secret, payload) {
   assert(ownerUsers.status === 200, 'owner lost the users screen');
   const ownerComm = await (await fetch(base3 + '/admin/commissions', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerComm.includes('Commission by Sales Representative'), 'owner commissions view missing the all-reps summary');
+
+  const vendorMissing = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
+    body: 'from=sales&plan_key=vendor&creator_name=Will+Worthington&creator_email=urbanfloridafishing%40gmail.com',
+    redirect: 'manual',
+  });
+  assert(vendorMissing.status === 303 && decodeURIComponent(vendorMissing.headers.get('location') || '').includes('creator legal name'), 'incomplete vendor agreement was accepted');
+  const vendorSend = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: ownerCookie3 },
+    body: 'from=sales&plan_key=vendor&creator_name=Will+Worthington&brand_name=Urban+Florida+Fishing&social_handle=urbanfloridafishing&creator_email=urbanfloridafishing%40gmail.com&creator_phone=561-757-9954',
+    redirect: 'manual',
+  });
+  assert(vendorSend.status === 303 && String(vendorSend.headers.get('location') || '').startsWith('/admin/sales?'), 'vendor agreement send failed: ' + vendorSend.headers.get('location'));
+  const vendorDeal = db3.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('urbanfloridafishing@gmail.com');
+  assert(vendorDeal && vendorDeal.plan_key === 'vendor' && vendorDeal.commission_cents === 0 && vendorDeal.customer_phone === '561-757-9954' && vendorDeal.social_handle === '@urbanfloridafishing' && vendorDeal.rep_email === 'matt@sbridgemedia.com', 'vendor deal was not stored without a plan commission');
+  const vendorList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
+  assert(vendorList.includes('Will Worthington') && vendorList.includes('Vendor Creator Agreement') && vendorList.includes('N/A'), 'owner sales list missing the vendor agreement type or N/A payment');
+  const vendorToken = String(emails3[emails3.length - 1].text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  assert(vendorToken, 'vendor signing email missing token');
+  const vendorPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
+  assert(vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
+  assert(vendorPage.includes('and Will Worthington (&quot;Creator&quot;), who publishes content under the brand Urban Florida Fishing (@urbanfloridafishing)'), 'vendor agreement missing the filled creator preamble');
+  assert(vendorPage.includes('thirty percent (30%)') && vendorPage.includes('Pinellas County, Florida') && vendorPage.includes('Matthew Morrow, Member') && vendorPage.includes('Adam Vanderloop, Member'), 'vendor agreement wording changed');
+  assert(vendorPage.includes('Company / Social Media Brand: Urban Florida Fishing (@urbanfloridafishing)') && vendorPage.includes('Phone: 561-757-9954'), 'vendor signature block missing creator details');
+  assert(vendorPage.includes('Creator initials:'), 'vendor agreement missing the initials lines');
+  assert(!vendorPage.includes('Continue to payment'), 'unsigned vendor page offered payment');
+  const vendorSigned = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'consent=1&signer_name=Will+Worthington',
+    redirect: 'manual',
+  });
+  assert(vendorSigned.status === 303 && String(vendorSigned.headers.get('location') || '') === '/agreement/' + vendorToken[1], 'vendor sign did not skip the payment step: ' + vendorSigned.headers.get('location'));
+  const vendorPay = await fetch(base3 + '/agreement/' + vendorToken[1] + '/pay', { redirect: 'manual' });
+  const vendorPayHtml = await vendorPay.text();
+  assert(vendorPay.status === 200 && vendorPayHtml.includes('There is no payment step'), 'vendor payment page started checkout');
+  const vendorAfter = db3.prepare('SELECT status, rendered_sha256, paid_at FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
+  assert(vendorAfter && vendorAfter.status === 'signed' && vendorAfter.rendered_sha256 && !vendorAfter.paid_at, 'vendor agreement was not signed and locked');
+  const vendorComm = db3.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').get(vendorDeal.id);
+  assert(!vendorComm, 'vendor agreement created a plan commission');
+  const vendorSignedList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
+  assert(vendorSignedList.includes('Signed') && vendorSignedList.includes('N/A'), 'signed vendor agreement missing Signed or N/A');
 
   server3.close();
 

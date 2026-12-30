@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS agreement_deals (
   customer_name TEXT NOT NULL,
   business_name TEXT NOT NULL,
   customer_email TEXT NOT NULL,
+  customer_phone TEXT,
+  social_handle TEXT,
   plan_key TEXT NOT NULL,
   setup_cents INTEGER NOT NULL,
   monthly_cents INTEGER NOT NULL,
