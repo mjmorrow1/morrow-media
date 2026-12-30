@@ -248,6 +248,61 @@ const AGR_CSS = `
 .agr-check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0}
 .agr-check input{width:auto;margin-top:4px}
 .agr-check span{text-transform:none;letter-spacing:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
+body:has(.agr-recip-head){background:#F5F5F5}
+.agr-sr{position:absolute;left:-999px}
+.agr-recip-head{position:sticky;top:0;z-index:6;display:flex;gap:12px;align-items:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
+.agr-recip-logo{display:block;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.agr-recip-title{min-width:0;flex:1}
+.agr-recip-title strong{display:block;font:600 15px/1.3 var(--sans)}
+.agr-recip-title span{color:#5c5852;font:400 12px/1.3 var(--sans)}
+.agr-burger,.agr-side-close{min-width:42px;min-height:42px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer}
+.agr-avatars{display:flex;align-items:center}
+.agr-avatar{position:relative;width:34px;height:34px;margin-left:-8px;border-radius:999px;background:#143028;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--sans);border:2px solid #fff}
+.agr-avatar-card{display:none;position:absolute;right:0;top:40px;width:220px;background:#fff;color:#0d0d0c;border:1px solid #ddd;border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:8;font:400 12px/1.4 var(--sans)}
+.agr-avatar-card strong,.agr-avatar-card span{display:block}
+.agr-avatar:hover .agr-avatar-card,.agr-avatar:focus .agr-avatar-card,.agr-avatar:focus-within .agr-avatar-card{display:block}
+.agr-more{position:relative}
+.agr-more summary{cursor:pointer;list-style:none;border:1px solid #ddd;border-radius:999px;padding:8px 12px;background:#fff;font:500 12px/1 var(--sans)}
+.agr-more-menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:8px;display:grid;gap:6px;min-width:140px;z-index:8}
+.agr-more-menu a,.agr-more-menu button,.agr-more-menu span{font:500 13px/1.2 var(--sans);background:none;border:0;text-align:left;padding:6px;color:#0d0d0c}
+.agr-final-bar{display:flex;gap:12px;align-items:center;justify-content:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
+.agr-final-bar p{margin:0;font:400 13px/1.4 var(--sans);color:#3d4a40}
+.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:0;background:#c5d7c8;color:#fff;font:600 12px/1 var(--sans);text-decoration:none}
+.agr-final-dl.on{background:#176b3a;color:#fff}
+.agr-final-dl:disabled{opacity:1;cursor:not-allowed}
+.agr-sign.agr-recip{max-width:none;padding:16px 16px 96px;background:transparent}
+.agr-side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;border-right:1px solid #e6e6e6;padding:16px;overflow:auto;z-index:7}
+.agr-side[hidden]{display:none}
+.agr-side-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.agr-thumb{display:block;width:100%;border:0;border-right:4px solid transparent;background:#fff;padding:8px;margin:0 0 8px;cursor:pointer;text-align:left}
+.agr-thumb.on{background:#ececec;border-right-color:#176b3a}
+.agr-thumb img{display:block;width:100%;height:auto;background:#fff}
+.agr-page-block{max-width:816px;margin:0 auto 22px}
+.agr-page-label{margin:0 0 6px;color:#5c5852;font:500 12px/1.3 var(--sans)}
+.agr-pdf-page{position:relative;margin:0;background:#fff;border:1px solid #e4e4e4;width:100%}
+.agr-pdf-page img,.agr-pdf-page canvas{display:block;width:100%;height:auto}
+.agr-pdf-tags{position:absolute;inset:0}
+.agr-doc-tag,.agr-doc-field{position:absolute;margin:0;min-height:0;padding:0 2px;box-sizing:border-box;overflow:hidden}
+.agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#F0D24A;color:#143028;border:1px solid #143028;font:600 11px/1.1 var(--sans);cursor:pointer}
+.agr-doc-tag.done{background:transparent;border-color:transparent}
+.agr-doc-tag.done img,.agr-doc-ink img{width:100%;height:100%;object-fit:contain}
+.agr-doc-wait{background:#F1F1F1;border:1px solid #e2e2e2}
+.agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 11px/1.1 var(--sans)}
+.agr-doc-text.cover{background:#fff}
+.agr-avatar span[aria-hidden="true"]{color:#fff;font:600 11px/1 var(--sans)}
+.agr-final-bar p{font-size:14px}
+.agr-sign.agr-recip{padding-bottom:120px}
+.agr-cal{width:10px;height:10px;border:1px solid #143028;border-radius:2px;display:inline-block;flex:none}
+.agr-doc-tag.done{background:transparent}
+@media (max-width:720px){
+  .agr-final-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;border-top:1px solid #e6e6e6;border-bottom:0;padding:12px 16px}
+  .agr-sign.agr-recip{padding-bottom:140px}
+  .agr-recip-head{flex-wrap:wrap}
+  .agr-page-block{max-width:none}
+}
+.agr-field-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 12px}
+.agr-field-box{position:absolute;border:1px solid #0d0d0c;background:rgba(255,229,102,.85);font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden}
+.agr-field-box:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
 .agr-skip{position:absolute;left:-999px}
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
 .agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:3px solid #fff;outline-offset:2px}
@@ -306,7 +361,7 @@ const AGR_CSS = `
 const AGR_JS = `
 (function(){
   var form = document.getElementById('agr-sign-form');
-  if (!form) return;
+  if (!form || document.getElementById('agr-doc-pages')) return;
   var nameInput = document.getElementById('agr-signer-name');
   var initialsInput = document.getElementById('agr-initials-input');
   var consent = form.querySelector('input[name="consent"]');
@@ -600,6 +655,311 @@ const AGR_JS = `
   });
 })();
 
+(function(){
+  var root = document.getElementById('agr-doc-pages');
+  if (!root) return;
+  var side = document.getElementById('agr-side');
+  var burger = document.getElementById('agr-burger');
+  var closeSide = document.getElementById('agr-side-close');
+  function setSide(open){
+    if (!side) return;
+    side.hidden = !open;
+    if (burger) burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  if (burger) burger.addEventListener('click', function(){ setSide(side && side.hidden); });
+  if (closeSide) closeSide.addEventListener('click', function(){ setSide(false); if (burger) burger.focus(); });
+  root.querySelectorAll('.agr-thumb').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var page = document.getElementById('agr-page-' + btn.getAttribute('data-page'));
+      root.querySelectorAll('.agr-thumb').forEach(function(other){ other.classList.toggle('on', other === btn); });
+      if (page) page.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      setSide(false);
+    });
+  });
+  var printBtn = document.getElementById('agr-print');
+  if (printBtn) printBtn.addEventListener('click', function(){ window.print(); });
+  var missing = false;
+  root.querySelectorAll('img[data-agr-page-img]').forEach(function(img){
+    img.addEventListener('error', function(){ missing = true; img.hidden = true; var canvas = img.parentNode.querySelector('canvas'); if (canvas) canvas.hidden = false; });
+  });
+  function fallbackPdf(){
+    if (!missing) return;
+    import('/agreement-assets/pdf.min.mjs').then(function(pdfjsLib){
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/agreement-assets/pdf.worker.min.mjs';
+      return pdfjsLib.getDocument(root.getAttribute('data-pdf')).promise;
+    }).then(function(pdf){
+      var chain = Promise.resolve();
+      Array.prototype.forEach.call(root.querySelectorAll('.agr-pdf-page'), function(pageEl){
+        chain = chain.then(function(){
+          return pdf.getPage(Number(pageEl.getAttribute('data-page'))).then(function(pdfPage){
+            var canvas = pageEl.querySelector('canvas');
+            var viewport = pdfPage.getViewport({ scale: 816 / pdfPage.getViewport({ scale: 1 }).width });
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            canvas.hidden = false;
+            return pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+          });
+        });
+      });
+      return chain;
+    }).catch(function(){});
+  }
+  setTimeout(fallbackPdf, 800);
+  var form = document.getElementById('agr-sign-form');
+  if (!form) return;
+  var fieldsField = document.getElementById('agr-fields');
+  var finish = document.getElementById('agr-finish');
+  var nextBtn = document.getElementById('agr-next');
+  var count = document.getElementById('agr-count');
+  var adoptBtn = document.getElementById('agr-adopt-btn');
+  var nameInput = document.getElementById('agr-signer-name');
+  var initialsInput = document.getElementById('agr-initials-input');
+  var signatureField = document.getElementById('agr-signature');
+  var initialsImageField = document.getElementById('agr-initials-image');
+  var adoptedField = document.getElementById('agr-adopted');
+  var consent = form.querySelector('input[name="consent"]');
+  var tags = Array.prototype.slice.call(root.querySelectorAll('.agr-doc-tag'));
+  var done = {};
+  var adopted = false;
+  function requiredTags(){ return tags.filter(function(tag){ return tag.getAttribute('data-required') === '1'; }); }
+  function refresh(){
+    var req = requiredTags();
+    var complete = req.filter(function(tag){ return done[tag.getAttribute('data-field-id')]; }).length;
+    var readyTags = req.length > 0 && complete === req.length;
+    if (count) {
+      count.textContent = (readyTags ? '✓ ' : '') + complete + ' of ' + req.length + ' required';
+      count.classList.toggle('ready', readyTags);
+    }
+    if (fieldsField) fieldsField.value = Object.keys(done).join(',');
+    var ready = adopted && readyTags && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2;
+    if (finish) { finish.disabled = !ready; finish.classList.toggle('ready', ready); finish.textContent = 'Sign'; }
+  }
+  function placeTags(){
+    Array.prototype.forEach.call(root.querySelectorAll('.agr-pdf-page'), function(page){
+      var canvas = page.querySelector('canvas');
+      if (!canvas || !canvas.width) return;
+      var scale = canvas.clientWidth / (canvas.width / (window.devicePixelRatio || 1));
+      var pageH = canvas.height / (window.devicePixelRatio || 1);
+      Array.prototype.forEach.call(page.querySelectorAll('.agr-doc-tag'), function(tag){
+        var x = Number(tag.getAttribute('data-x')) * scale;
+        var y = (pageH - Number(tag.getAttribute('data-y')) - Number(tag.getAttribute('data-h'))) * scale;
+        tag.style.left = x + 'px';
+        tag.style.top = y + 'px';
+        tag.style.width = (Number(tag.getAttribute('data-w')) * scale) + 'px';
+        tag.style.height = (Number(tag.getAttribute('data-h')) * scale) + 'px';
+      });
+    });
+  }
+  function apply(tag){
+    if (!adopted) { if (adoptBtn) adoptBtn.focus(); return; }
+    var kind = tag.getAttribute('data-field-type');
+    var png = kind === 'initials' ? (initialsImageField && initialsImageField.value) : (signatureField && signatureField.value);
+    if ((kind === 'signature' || kind === 'initials') && png) {
+      tag.textContent = '';
+      var img = document.createElement('img');
+      img.src = png;
+      img.alt = kind === 'initials' ? 'Initials' : 'Signature';
+      tag.appendChild(img);
+    }
+    tag.classList.add('done');
+    done[tag.getAttribute('data-field-id')] = true;
+    refresh();
+  }
+  function nextOpen(){
+    for (var i = 0; i < tags.length; i++) if (!done[tags[i].getAttribute('data-field-id')] && tags[i].getAttribute('data-required') === '1') return tags[i];
+    return null;
+  }
+  tags.forEach(function(tag){ tag.addEventListener('click', function(){ apply(tag); }); });
+  if (nextBtn) nextBtn.addEventListener('click', function(){
+    if (!adopted) { if (adoptBtn) adoptBtn.focus(); return; }
+    var tag = nextOpen();
+    if (!tag) { if (finish && !finish.disabled) finish.focus(); return; }
+    tag.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tag.focus();
+  });
+  function scriptPng(text, width, height){
+    var canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#0d0d0c';
+    ctx.font = '600 42px "Times New Roman", serif';
+    ctx.fillText(String(text || ''), 12, height / 2 + 8);
+    return canvas.toDataURL('image/png');
+  }
+  var drawnSign = '';
+  var drawnInit = '';
+  function bindPad(pad, onDone){
+    if (!pad) return;
+    var ctx = pad.getContext('2d');
+    var drawing = false;
+    function pos(e){
+      var r = pad.getBoundingClientRect();
+      var src = e.touches && e.touches[0] ? e.touches[0] : e;
+      return { x: (src.clientX - r.left) * (pad.width / r.width), y: (src.clientY - r.top) * (pad.height / r.height) };
+    }
+    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
+    function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
+    function end(){ if (!drawing) return; drawing = false; onDone(pad.toDataURL('image/png')); }
+    pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
+  }
+  bindPad(document.getElementById('agr-pad'), function(png){ drawnSign = png; });
+  bindPad(document.getElementById('agr-init-pad'), function(png){ drawnInit = png; });
+  var drawSign = document.getElementById('agr-draw-sign');
+  var drawInit = document.getElementById('agr-draw-init');
+  if (drawSign) drawSign.addEventListener('click', function(){ var pad = document.getElementById('agr-pad'); if (pad) pad.hidden = false; });
+  if (drawInit) drawInit.addEventListener('click', function(){ var pad = document.getElementById('agr-init-pad'); if (pad) pad.hidden = false; });
+  if (adoptBtn) adoptBtn.addEventListener('click', function(){
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    if (name.length < 2) { if (nameInput) nameInput.focus(); return; }
+    var initials = initialsInput && String(initialsInput.value || '').trim() ? String(initialsInput.value || '').trim().toUpperCase() : name.split(/\s+/).map(function(p){ return p.charAt(0); }).join('').slice(0, 6);
+    if (signatureField) signatureField.value = drawnSign || scriptPng(name, 640, 160);
+    if (initialsImageField) initialsImageField.value = drawnInit || scriptPng(initials, 320, 120);
+    if (initialsFieldSafe()) document.getElementById('agr-initials').value = initials;
+    if (adoptedField) adoptedField.value = '1';
+    adopted = true;
+    refresh();
+    var first = nextOpen();
+    if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
+  });
+  function initialsFieldSafe(){ return document.getElementById('agr-initials'); }
+  if (consent) consent.addEventListener('change', refresh);
+  var signing = false;
+  form.addEventListener('submit', function(e){
+    if (signing) { e.preventDefault(); return; }
+    refresh();
+    if (finish && finish.disabled) { e.preventDefault(); return; }
+    signing = true;
+    if (finish) { finish.disabled = true; finish.classList.add('ready', 'signing'); finish.textContent = 'Signing...'; finish.setAttribute('aria-busy', 'true'); }
+    var box = document.getElementById('agr-signing');
+    if (box) box.hidden = false;
+  });
+  refresh();
+})();
+
+(function(){
+  var editor = document.getElementById('agr-field-editor');
+  if (!editor) return;
+  var pagesEl = document.getElementById('agr-field-pages');
+  var status = document.getElementById('agr-field-status');
+  var fields = [];
+  try { fields = JSON.parse(document.getElementById('agr-field-data').textContent || '[]'); } catch (e) { fields = []; }
+  var pageCount = Number(editor.getAttribute('data-pages') || 1);
+  function pdfBox(pageEl, field){
+    var canvas = pageEl.querySelector('canvas');
+    var scale = canvas.clientWidth / Number(pageEl.getAttribute('data-pdf-width') || 612);
+    var pageH = Number(pageEl.getAttribute('data-pdf-height') || 792);
+    var box = document.createElement('button');
+    box.type = 'button';
+    box.className = 'agr-field-box';
+    box.textContent = (field.label || field.field_type) + ' · ' + field.role;
+    box.style.left = (field.x * scale) + 'px';
+    box.style.top = ((pageH - field.y - field.h) * scale) + 'px';
+    box.style.width = (field.w * scale) + 'px';
+    box.style.height = (field.h * scale) + 'px';
+    box.addEventListener('keydown', function(e){
+      var step = e.shiftKey ? 10 : 2;
+      if (e.key === 'ArrowLeft') field.x -= step;
+      else if (e.key === 'ArrowRight') field.x += step;
+      else if (e.key === 'ArrowUp') field.y += step;
+      else if (e.key === 'ArrowDown') field.y -= step;
+      else if (e.key === 'Delete' || e.key === 'Backspace') { fields = fields.filter(function(f){ return f !== field; }); renderBoxes(); return; }
+      else return;
+      e.preventDefault();
+      renderBoxes();
+    });
+    var drag = null;
+    box.addEventListener('pointerdown', function(e){
+      drag = { x: e.clientX, y: e.clientY, fx: field.x, fy: field.y, scale: scale };
+      box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', function(e){
+      if (!drag) return;
+      field.x = drag.fx + (e.clientX - drag.x) / drag.scale;
+      field.y = drag.fy - (e.clientY - drag.y) / drag.scale;
+      renderBoxes();
+    });
+    box.addEventListener('pointerup', function(){ drag = null; });
+    return box;
+  }
+  function renderBoxes(){
+    Array.prototype.forEach.call(pagesEl.querySelectorAll('.agr-pdf-page'), function(pageEl){
+      var tags = pageEl.querySelector('.agr-pdf-tags');
+      tags.innerHTML = '';
+      var page = Number(pageEl.getAttribute('data-page'));
+      fields.filter(function(f){ return Number(f.page) === page; }).forEach(function(f){ tags.appendChild(pdfBox(pageEl, f)); });
+    });
+  }
+  function currentField(page){
+    return {
+      page: page,
+      field_type: document.getElementById('agr-field-type').value,
+      role: document.getElementById('agr-field-role').value,
+      merge_var: document.getElementById('agr-field-merge').value,
+      required: document.getElementById('agr-field-required').checked,
+      cover_text: document.getElementById('agr-field-cover').checked,
+      x: 72, y: 72, w: 160, h: 28,
+      label: document.getElementById('agr-field-type').value
+    };
+  }
+  document.getElementById('agr-field-add').addEventListener('click', function(){
+    fields.push(currentField(1));
+    renderBoxes();
+  });
+  document.getElementById('agr-field-initials').addEventListener('click', function(){
+    var role = document.getElementById('agr-field-role').value;
+    for (var p = 1; p <= pageCount; p++) fields.push({ page: p, field_type: 'initials', role: role, required: true, merge_var: '', cover_text: false, x: 58, y: 28, w: 54, h: 22, label: 'Initials' });
+    renderBoxes();
+  });
+  document.getElementById('agr-field-save').addEventListener('click', function(){
+    fetch('/admin/agreements/documents/' + editor.getAttribute('data-template-id') + '/fields', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: fields })
+    }).then(function(r){ return r.json(); }).then(function(j){ if (status) status.textContent = j.ok ? 'Fields saved.' : 'Fields could not be saved.'; });
+  });
+  import('/agreement-assets/pdf.min.mjs').then(function(pdfjsLib){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = '/agreement-assets/pdf.worker.min.mjs';
+    return pdfjsLib.getDocument(editor.getAttribute('data-pdf')).promise;
+  }).then(function(pdf){
+    var chain = Promise.resolve();
+    for (var i = 1; i <= pdf.numPages; i++) (function(n){
+      chain = chain.then(function(){
+        return pdf.getPage(n).then(function(pdfPage){
+          var viewport = pdfPage.getViewport({ scale: 1.15 });
+          var wrap = document.createElement('div');
+          wrap.className = 'agr-pdf-page';
+          wrap.setAttribute('data-page', String(n));
+          wrap.setAttribute('data-pdf-width', String(viewport.width));
+          wrap.setAttribute('data-pdf-height', String(viewport.height));
+          var canvas = document.createElement('canvas');
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          var tags = document.createElement('div');
+          tags.className = 'agr-pdf-tags';
+          wrap.appendChild(canvas);
+          wrap.appendChild(tags);
+          pagesEl.appendChild(wrap);
+          return pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function(){
+            return { page: n, jpeg: canvas.toDataURL('image/jpeg', 0.82) };
+          });
+        });
+      });
+    })(i);
+    return chain.then(function(){
+      var shots = [];
+      Array.prototype.forEach.call(pagesEl.querySelectorAll('.agr-pdf-page'), function(pageEl){
+        var canvas = pageEl.querySelector('canvas');
+        shots.push({ page: Number(pageEl.getAttribute('data-page')), jpeg: canvas.toDataURL('image/jpeg', 0.82) });
+      });
+      return fetch('/admin/agreements/documents/' + editor.getAttribute('data-template-id') + '/pages', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pages: shots })
+      });
+    });
+  }).then(renderBoxes).catch(function(){ if (status) status.textContent = 'The PDF pages could not be displayed.'; });
+})();
+
 `;
 
 function agrNow() { return new Date().toISOString(); }
@@ -721,6 +1081,7 @@ async function agrEnsure(env) {
   try { await env.DB.prepare('ALTER TABLE agreement_countersigns ADD COLUMN initials_png TEXT').run(); } catch (_) {}
   const vendorDeals = (await env.DB.prepare(`SELECT * FROM agreement_deals WHERE plan_key = 'vendor' AND status != 'void'`).all()).results || [];
   for (const deal of vendorDeals) await agrEnsureCountersigns(env, deal);
+  await agrEnsureDocs(env);
 }
 
 async function agrSetting(env, key, fallback) {
@@ -1671,7 +2032,7 @@ async function agrFinalizeVendor(env, deal, plan) {
   if (!frozen || frozen.rendered_sha256 !== sha) return frozen;
   await agrAttachSigns(env, frozen);
   frozen._effective = effective;
-  const pdfBytes = await agrBuildPdf(frozen, plan);
+  const pdfBytes = frozen.doc_snapshot_json ? await agrStampPdf(env, frozen, plan) : await agrBuildPdf(frozen, plan);
   const key = 'agreements/' + frozen.public_id + '.pdf';
   await agrStoreFile(env, key, pdfBytes, 'application/pdf');
   await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
@@ -1847,7 +2208,7 @@ function agrPublicHeaders(nonce) {
     'x-frame-options': 'DENY',
     'referrer-policy': 'same-origin',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'nonce-${nonce}'; img-src 'self' data:; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; base-uri 'none'`,
+    'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'nonce-${nonce}' 'self'; worker-src 'self' blob:; img-src 'self' data: blob:; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; base-uri 'none'`,
   };
 }
 function agrPublicDoc(title, body, nonce) {
@@ -2094,7 +2455,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const rows = await agrAttachSignsList(env, await agrListDeals(env, who, status));
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc(agrTypeName(d))}</td><td>${agrEsc(agrIsVendor(d) ? agrSigningLabel(d) : (AGR_STATUS_LABEL[d.status] || d.status))}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
-      <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
+      <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/documents">Document templates</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
       ${await agrSignLinksHtml(env, rows, usersOrigin(url), true)}
       ${agrStatusTabs('/admin/deals', status)}${table}`;
@@ -2204,6 +2565,11 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       throw err;
     }
     await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
+    const snapped = await agrSnapshotDeal(env, dealId, plan);
+    if (!snapped.ok) {
+      await env.DB.prepare(`UPDATE agreement_deals SET status = 'void', void_reason = ?, updated_at = ? WHERE id = ?`).bind(snapped.error, agrNow(), dealId).run();
+      return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent(snapped.error) } });
+    }
     const origin = usersOrigin(url);
     const link = origin + '/agreement/' + token;
     const mailWork = agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin);
@@ -2316,6 +2682,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     return new Response(null, { status: 303, headers: { location: '/admin/commissions?msg=' + encodeURIComponent('Commission marked paid.') } });
   }
 
+  if (p.startsWith('/admin/agreements/documents')) return agrDocsAdmin(req, env, url, p, who);
   if ((p === '/admin/agreements/template' || p === '/admin/agreements/settings') && !owner) {
     return new Response('Not allowed', { status: 403, headers: adminHeaders() });
   }
@@ -2359,13 +2726,14 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
 }
 
 async function agreementsPublic(req, env, url, p) {
-  if (!p.startsWith('/agreement/')) return null;
+  if (!p.startsWith('/agreement/') && !p.startsWith('/agreement-assets/')) return null;
   await agrEnsure(env);
   const ip = agrIp(req);
   if (!(await agrRateLimit(env, 'sign', ip, 30, 15 * 60 * 1000))) {
     return new Response('Too many requests. Try again later.', { status: 429, headers: { 'cache-control': 'no-store' } });
   }
-  const m = p.match(/^\/agreement\/([a-f0-9]{64})(?:\/(sign|pay|paid))?$/);
+  if (p === '/agreement-assets/pdf.min.mjs' || p === '/agreement-assets/pdf.worker.min.mjs') return agrPdfJsAsset(p);
+  const m = p.match(/^\/agreement\/([a-f0-9]{64})(?:\/(sign|pay|paid|document|download|page\/\d+))?$/);
   if (!m) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   const token = m[1];
   const action = m[2] || '';
@@ -2388,6 +2756,24 @@ async function agreementsPublic(req, env, url, p) {
   const plan = await agrPlan(env, deal.plan_key);
   const tpl = await agrTemplate(env, deal);
   const vendorDone = agrIsVendor(deal) && (deal.status === 'signed' || agrVendorComplete(deal));
+  const snap = agrSnapshot(deal);
+
+  if (action === 'document' && req.method === 'GET') {
+    if (!snap || !snap.pdf_key) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    const file = await agrLoadFile(env, snap.pdf_key);
+    if (!file) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    return new Response(file.body, { headers: { 'content-type': 'application/pdf', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  }
+  if (action && action.startsWith('page/') && req.method === 'GET') {
+    return agrServePageImage(env, snap, action.slice(5));
+  }
+  if (action === 'download' && req.method === 'GET') {
+    const fully = agrIsVendor(deal) ? (deal.status === 'signed' || agrVendorComplete(deal)) : !!deal.signed_at;
+    if (!fully || !deal.pdf_key) return new Response('The final PDF is available after every recipient has signed.', { status: 409, headers: { 'cache-control': 'no-store' } });
+    const file = await agrLoadFile(env, deal.pdf_key);
+    if (!file) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+    return new Response(file.body, { headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="southbridge-agreement.pdf"', 'cache-control': 'no-store' } });
+  }
 
   if (!action && req.method === 'GET') {
     if (!countersign && deal.status === 'sent') {
@@ -2398,7 +2784,9 @@ async function agreementsPublic(req, env, url, p) {
     const signed = countersign ? !!countersign.signed_at : !!deal.signed_at;
     const rendered = deal.rendered_html || agrFill(tpl.body, deal, plan);
     const docHtml = signed || deal.rendered_html ? agrInkHtml(agrEsc(rendered), deal) : agrDocHtml(agrInteractiveText(deal, plan, tpl), role, deal, true);
-    const requiredCount = agrRequiredSpots(role).length;
+    const fullySigned = agrIsVendor(deal) ? vendorDone : !!deal.signed_at;
+    const docView = snap ? agrDocSignHtml(deal, role, token, snap, !signed) : null;
+    const requiredCount = docView ? docView.requiredCount : agrRequiredSpots(role).length;
     const vendorNote = agrIsVendor(deal)
       ? (vendorDone ? '<p>This Vendor Creator Agreement is signed. There is no payment step.</p>' : '<p>This Vendor Creator Agreement is fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed.</p>')
       : '';
@@ -2408,7 +2796,42 @@ async function agreementsPublic(req, env, url, p) {
     const lead = countersign
       ? `Please read the agreement, adopt your signature and initials, and complete each marked spot to sign as ${agrEsc(countersign.name)}, Member.`
       : 'Please read the agreement, adopt your signature and initials, and complete each marked spot.';
-    const body = `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
+    const body = snap ? `${agrRecipientHeader(deal, token, tpl.title, fullySigned)}<main id="main" class="agr-sign agr-recip"><h1 class="agr-sr">${agrEsc(tpl.title)}</h1>
+      ${signed ? `${docView.html}${signedNote}` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">
+        <div class="agr-guide">
+          <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
+          <div class="agr-guide-bar">
+            <button class="agr-btn sec header-cta" type="button" id="agr-next">Next</button>
+            <p id="agr-count" aria-live="polite">0 of ${requiredCount} required</p>
+            <button class="agr-btn" type="submit" id="agr-finish" disabled>Sign</button>
+          </div>
+          <div class="agr-signing" id="agr-signing" hidden>
+            <div class="agr-signing-bar" role="progressbar" aria-label="Saving your signed agreement" aria-valuetext="Saving"></div>
+            <p id="agr-signing-status" aria-live="assertive">Saving your signed agreement, this can take a few seconds.</p>
+          </div>
+        </div>
+        <section class="agr-adopt" id="agr-adopt" aria-labelledby="agr-adopt-title">
+          <h2 id="agr-adopt-title">Adopt your signature</h2>
+          <label><span>Full legal name</span><input id="agr-signer-name" name="signer_name" required maxlength="160" autocomplete="name"></label>
+          <div class="agr-preview" id="agr-sign-preview" aria-live="polite"></div>
+          <p><button class="agr-btn sec" type="button" id="agr-draw-sign">Draw signature instead</button></p>
+          <canvas id="agr-pad" class="agr-pad" width="640" height="160" tabindex="0" hidden aria-label="Draw your signature"></canvas>
+          <p class="agr-draw-actions" id="agr-clear-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear">Clear signature drawing</button></p>
+          <label><span>Initials</span><input id="agr-initials-input" maxlength="6" autocomplete="off"></label>
+          <div class="agr-preview" id="agr-init-preview" aria-live="polite"></div>
+          <p><button class="agr-btn sec" type="button" id="agr-draw-init">Draw initials instead</button></p>
+          <canvas id="agr-init-pad" class="agr-pad agr-init-pad" width="320" height="120" tabindex="0" hidden aria-label="Draw your initials"></canvas>
+          <p class="agr-draw-actions" id="agr-clear-init-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear-init">Clear initials drawing</button></p>
+          <p><button class="agr-btn header-cta" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
+        </section>
+        <input type="hidden" name="signature" id="agr-signature" value="">
+        <input type="hidden" name="initials_image" id="agr-initials-image" value="">
+        <input type="hidden" name="spots" id="agr-spots" value="">
+        <input type="hidden" name="initials" id="agr-initials" value="">
+        <input type="hidden" name="adopted" id="agr-adopted" value="">
+        <input type="hidden" name="fields" id="agr-fields" value="">
+        ${docView.html}
+      </form>`}</main>` : `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
       <p class="agr-lead">${lead}</p>
       ${signed ? `<div class="agr-doc">${docHtml}</div>${signedNote}` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">
         <div class="agr-guide">
@@ -2442,7 +2865,8 @@ async function agreementsPublic(req, env, url, p) {
         <input type="hidden" name="spots" id="agr-spots" value="">
         <input type="hidden" name="initials" id="agr-initials" value="">
         <input type="hidden" name="adopted" id="agr-adopted" value="">
-        <div class="agr-doc">${docHtml}</div>
+        <input type="hidden" name="fields" id="agr-fields" value="">
+        ${docView ? docView.html : `<div class="agr-doc">${docHtml}</div>`}
       </form>`}</main>`;
     return new Response(agrPublicDoc('Sign agreement', body, nonce), { headers: agrPublicHeaders(nonce) });
   }
@@ -2459,9 +2883,18 @@ async function agreementsPublic(req, env, url, p) {
       return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Legal name is required</h1><p>Type your full legal name to sign.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
     }
     const role = agrSignRole(deal, countersign);
+    const snapNow = agrSnapshot(deal);
+    if (snapNow) {
+      const signRole = agrDocRoleForSign(role);
+      const need = (snapNow.fields || []).filter((f) => f.role === signRole && Number(f.required) && (f.field_type === 'signature' || f.field_type === 'initials' || f.field_type === 'checkbox'));
+      const done = String(b.fields || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (need.some((f) => !done.includes(String(f.id)))) {
+        return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Finish the marked spots</h1><p>Complete every required field on the agreement before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+      }
+    }
     const required = agrRequiredSpots(role);
     const spots = String(b.spots || '').split(',').map((s) => s.trim()).filter(Boolean);
-    if (required.some((spot) => !spots.includes(spot))) {
+    if (!snapNow && required.some((spot) => !spots.includes(spot))) {
       return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Finish the marked spots</h1><p>Complete every Sign here and Initial here tag on the agreement before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
     }
     const initials = String(b.initials || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6) || agrInitialsFromName(signer);
@@ -2508,7 +2941,7 @@ async function agreementsPublic(req, env, url, p) {
     if (frozen.rendered_sha256 !== sha) {
       return new Response('The signed agreement could not be frozen.', { status: 500 });
     }
-    const pdfBytes = await agrBuildPdf(frozen, plan);
+    const pdfBytes = frozen.doc_snapshot_json ? await agrStampPdf(env, frozen, plan) : await agrBuildPdf(frozen, plan);
     const key = 'agreements/' + frozen.public_id + '.pdf';
     await agrStoreFile(env, key, pdfBytes, 'application/pdf');
     await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();

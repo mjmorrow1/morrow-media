@@ -28,16 +28,23 @@ function d1(db) {
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const TEST_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-function signBody(name, spots, initials) {
+function signBody(name, spots, initials, fields) {
   return new URLSearchParams({
     consent: '1',
     signer_name: name,
-    spots,
+    spots: spots || '',
+    fields: fields || '',
     initials,
     adopted: '1',
     signature: TEST_PNG,
     initials_image: TEST_PNG,
   }).toString();
+}
+async function fieldSignBody(base, token, name, initials) {
+  const html = await (await fetch(base + '/agreement/' + token)).text();
+  const ids = [...html.matchAll(/data-field-id="(\d+)"[^>]*data-required="1"/g)].map((m) => m[1]);
+  if (!ids.length) throw new Error('signing page missing required document fields for ' + name);
+  return signBody(name, '', initials, ids.join(','));
 }
 
 async function signStripe(secret, payload) {
@@ -204,13 +211,17 @@ function assertBase64Pdf(content, label) {
   const page = await fetch(base + '/agreement/' + token);
   const pageHtml = await page.text();
   assert(page.status === 200, 'signing page status ' + page.status);
-  assert(pageHtml.includes('Website Services Agreement'), 'signing page missing the agreement title');
-  assert(pageHtml.includes('SouthBridge Media LLC'), 'signing page missing SouthBridge Media LLC');
-  assert(pageHtml.includes('2040 Lakewood Club Dr S'), 'signing page missing the company address');
-  assert(!pageHtml.includes('DRAFT'), 'signing page still shows the draft placeholder');
-  assert(pageHtml.includes('Jordan Lee'), 'signing page missing customer name');
+  assert(pageHtml.includes('data-agr-doc') && pageHtml.includes('/page/1'), 'signing page missing the document pages');
+  assert(pageHtml.includes('Page 1 of') && pageHtml.includes('Document preview') && pageHtml.includes('More actions'), 'signing page missing the recipient preview chrome');
+  assert(pageHtml.includes('Final PDF version will be available once all recipients have signed the document.'), 'signing page missing the final PDF notice');
+  const pageImg = await fetch(base + '/agreement/' + token + '/page/1');
+  const pageImgBytes = Buffer.from(await pageImg.arrayBuffer());
+  assert(pageImg.status === 200 && pageImgBytes[0] === 0xff && pageImgBytes[1] === 0xd8, 'signing page image was not a JPEG');
+  assert(pageHtml.includes('Adopt your signature') && pageHtml.includes('data-field-type="signature"') && pageHtml.includes('data-field-type="initials"'), 'plan signing page missing the adopt step or signature and initials fields');
   assert(pageHtml.includes('ESIGN'), 'signing page missing ESIGN consent');
-  assert(pageHtml.includes('aria-label="Sign here, client"') && pageHtml.includes('aria-label="Initial here, page 1"') && pageHtml.includes('Adopt your signature') && pageHtml.includes('0 of 2 required'), 'plan signing page missing the adopt step or client sign and initial tags');
+  const docPdf = await fetch(base + '/agreement/' + token + '/document');
+  const docPdfBytes = Buffer.from(await docPdf.arrayBuffer());
+  assert(docPdf.status === 200 && docPdfBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'signing document route did not return the template PDF');
   assert(pageHtml.includes('id="agr-next"') && pageHtml.includes('header-cta') && pageHtml.includes('--header-cta-bg:#F0D24A') && pageHtml.includes('id="agr-adopt-btn"'), 'signing page missing the yellow Work with us button style');
   assert(pageHtml.includes('id="agr-signing"') && pageHtml.includes('Saving your signed agreement, this can take a few seconds.') && pageHtml.includes('Signing...'), 'signing page missing the Signing progress state');
 
@@ -225,7 +236,7 @@ function assertBase64Pdf(content, label) {
   const signed = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, 'user-agent': 'AgreementsCheck/1.0' },
-    body: signBody('Jordan Lee', 'init1,sign', 'JL'),
+    body: await fieldSignBody(base, token, 'Jordan Lee', 'JL'),
     redirect: 'manual',
   });
   assert(signed.status === 303, 'sign failed: ' + signed.status);
@@ -312,11 +323,11 @@ function assertBase64Pdf(content, label) {
   const ownerPremierToken = String(ownerPremierMail && ownerPremierMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
   assert(ownerPremierToken, 'Premier Suite signing email missing token');
   const ownerPremierPage = await (await fetch(base + '/agreement/' + ownerPremierToken[1])).text();
-  assert(ownerPremierPage.includes('Premier Suite') && ownerPremierPage.includes('$1,999') && ownerPremierPage.includes('quarterly business strategy and growth call'), 'Premier Suite signing page missing the plan description');
+  assert(ownerPremierPage.includes('data-agr-doc') && ownerPremierPage.includes('Page 1 of'), 'Premier Suite signing page missing the document viewer');
   const ownerPremierSigned = await fetch(base + '/agreement/' + ownerPremierToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
-    body: signBody('Premier Owner', 'init1,sign', 'PO'),
+    body: await fieldSignBody(base, ownerPremierToken[1], 'Premier Owner', 'PO'),
     redirect: 'manual',
   });
   assert(ownerPremierSigned.status === 303 && String(ownerPremierSigned.headers.get('location') || '').includes('/pay'), 'Premier Suite sign did not continue to payment');
@@ -338,6 +349,71 @@ function assertBase64Pdf(content, label) {
   assert(ownerPremierPaid.status === 200, 'Premier Suite invoice.paid webhook failed');
   const ownerPremierComm = db.prepare('SELECT * FROM agreement_commissions WHERE deal_id = ?').get(ownerPremierDeal.id);
   assert(ownerPremierComm && ownerPremierComm.amount_cents === 100000 && ownerPremierComm.status === 'owed', 'Premier Suite commission was not created as $1,000 owed');
+
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+  const fixture = await PDFDocument.create();
+  const fixturePage = fixture.addPage([612, 792]);
+  const fixtureFont = await fixture.embedFont(StandardFonts.Helvetica);
+  fixturePage.drawText('Printed Name Placeholder', { x: 72, y: 700, size: 12, font: fixtureFont, color: rgb(0, 0, 0) });
+  fixturePage.drawText('Synthetic base agreement', { x: 72, y: 740, size: 16, font: fixtureFont });
+  const fixtureBytes = await fixture.save();
+  const uploadForm = new FormData();
+  uploadForm.set('name', 'Synthetic Base');
+  uploadForm.set('kind', 'base');
+  uploadForm.set('pdf', new Blob([fixtureBytes], { type: 'application/pdf' }), 'synthetic-base.pdf');
+  const uploaded = await fetch(base + '/admin/agreements/documents', { method: 'POST', headers: { origin: base, cookie }, body: uploadForm, redirect: 'manual' });
+  assert(uploaded.status === 303, 'template upload failed: ' + uploaded.status);
+  const uploadedLoc = String(uploaded.headers.get('location') || '');
+  const templateId = (uploadedLoc.match(/documents\/(\d+)/) || [])[1];
+  assert(templateId, 'template upload did not open the field editor');
+  const editorHtml = await (await fetch(base + '/admin/agreements/documents/' + templateId, { headers: { cookie } })).text();
+  assert(editorHtml.includes('agr-field-editor') && editorHtml.includes('Add initials to every page') && editorHtml.includes('Cover underlying text'), 'field editor missing placement controls');
+  const savedFields = await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ fields: [
+      { page: 1, field_type: 'text', role: 'sender', required: false, merge_var: 'customer_name', cover_text: true, x: 72, y: 696, w: 180, h: 16, label: 'Customer name' },
+      { page: 1, field_type: 'initials', role: 'customer', required: true, x: 500, y: 28, w: 54, h: 22, label: 'Initials' },
+      { page: 1, field_type: 'signature', role: 'customer', required: true, x: 72, y: 120, w: 200, h: 36, label: 'Signature' },
+      { page: 1, field_type: 'date', role: 'customer', required: false, x: 300, y: 120, w: 140, h: 16, label: 'Date signed' },
+    ] }),
+  });
+  assert(savedFields.status === 200, 'field save failed: ' + savedFields.status);
+  const fieldRows = db.prepare('SELECT * FROM agreement_template_fields WHERE template_id = ?').all(Number(templateId));
+  assert(fieldRows.length === 4 && fieldRows.some((f) => f.cover_text === 1 && Number(f.x) === 72), 'saved fields were not stored in PDF points');
+  const uploadSend = await fetch(base + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
+    body: 'customer_name=Morgan+Blake&business_name=Blake+Co&customer_email=morgan%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(uploadSend.status === 303, 'uploaded template send failed: ' + uploadSend.status + ' ' + uploadSend.headers.get('location'));
+  const uploadDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('morgan@example.com');
+  assert(uploadDeal && uploadDeal.doc_snapshot_json && uploadDeal.doc_snapshot_json.includes('"customer_name":"Morgan Blake"'), 'send did not snapshot the template fields and merge values');
+  const snapBefore = uploadDeal.doc_snapshot_json;
+  await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ fields: [{ page: 1, field_type: 'signature', role: 'customer', required: true, x: 10, y: 10, w: 40, h: 20 }] }),
+  });
+  const snapAfter = db.prepare('SELECT doc_snapshot_json FROM agreement_deals WHERE id = ?').get(uploadDeal.id);
+  assert(snapAfter.doc_snapshot_json === snapBefore, 'later template edits changed a sent agreement snapshot');
+  const uploadDetail = await (await fetch(base + '/admin/deals/' + uploadDeal.id, { headers: { cookie } })).text();
+  const uploadToken = (uploadDetail.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
+  const uploadSigned = await fetch(base + '/agreement/' + uploadToken + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
+    body: await fieldSignBody(base, uploadToken, 'Morgan Blake', 'MB'),
+    redirect: 'manual',
+  });
+  assert(uploadSigned.status === 303, 'uploaded template sign failed: ' + uploadSigned.status);
+  const uploadAfter = db.prepare('SELECT pdf_key FROM agreement_deals WHERE id = ?').get(uploadDeal.id);
+  const uploadPdf = db.prepare('SELECT body FROM agreement_files WHERE key = ?').get(uploadAfter.pdf_key);
+  assertPdfStructure(uploadPdf && uploadPdf.body, 'uploaded template PDF');
+  const uploadText = pdfInflatedText(uploadPdf && uploadPdf.body).replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+  assert(uploadText.includes('Morgan Blake') && uploadText.includes('Certificate of completion'), 'stamped PDF missing the merge value or certificate page');
+  const uploadMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed') && String(msg.to || '').includes('morgan@example.com'));
+  if (uploadMail) assertBindingPdf(uploadMail, 'uploaded template email');
 
   server.close();
 
@@ -391,7 +467,7 @@ function assertBase64Pdf(content, label) {
   const signed2 = await fetch(base2 + '/agreement/' + token2 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2 },
-    body: signBody('Riley Chen', 'init1,sign', 'RC'),
+    body: await fieldSignBody(base2, token2, 'Riley Chen', 'RC'),
     redirect: 'manual',
   });
   assert(signed2.status === 303, 'no-stripe sign failed');
@@ -566,7 +642,7 @@ function assertBase64Pdf(content, label) {
   const signed3 = await fetch(base3 + '/agreement/' + token3[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Casey Ng', 'init1,sign', 'CN'),
+    body: await fieldSignBody(base3, token3[1], 'Casey Ng', 'CN'),
     redirect: 'manual',
   });
   assert(signed3.status === 303, 'rep customer sign failed');
@@ -734,20 +810,13 @@ function assertBase64Pdf(content, label) {
   const ownerDealRows = await (await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerDealRows.includes('Matt signing link') && ownerDealRows.includes('Adam signing link'), 'owner deals page missing countersign links');
   const vendorPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
-  assert(vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
-  assert(vendorPage.includes('and Will Worthington (&quot;Creator&quot;), who publishes content under the brand Urban Florida Fishing (@urbanfloridafishing)'), 'vendor agreement missing the filled creator preamble');
-  assert(vendorPage.includes('thirty percent (30%)') && vendorPage.includes('Pinellas County, Florida') && vendorPage.includes('Matthew Morrow, Member') && vendorPage.includes('Adam Vanderloop, Member'), 'vendor agreement wording changed');
-  assert(vendorPage.includes('Company / Social Media Brand: Urban Florida Fishing (@urbanfloridafishing)') && vendorPage.includes('Phone: 561-757-9954'), 'vendor signature block missing creator details');
-  assert(vendorPage.includes('Creator initials:'), 'vendor agreement missing the initials lines');
-  assert(vendorPage.indexOf('Page 1 of 3') < vendorPage.indexOf('directly, Creator shall pay'), 'page 1 initials were not placed at the first page break');
-  assert(vendorPage.indexOf('Page 2 of 3') < vendorPage.indexOf('indemnify the other'), 'page 2 initials were not placed at the second page break');
-  assert(vendorPage.includes('aria-label="Initial here, page 1"') && vendorPage.includes('aria-label="Sign here, creator"'), 'creator signing page missing yellow initial or sign tags');
-  assert(vendorPage.includes('SouthBridge initials:') && vendorPage.includes('aria-label="Initial here, page 1, Matthew Morrow, waiting"'), 'creator signing page missing SouthBridge initials spots');
-  assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('0 of 4 required') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step, required counter, or disabled Sign button');
+  assert(vendorPage.includes('Vendor Creator Agreement') || vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
+  assert(vendorPage.includes('Page 1 of') && vendorPage.includes('MM') && vendorPage.includes('AV'), 'vendor signing page missing page labels or recipient initials');
+  assert(vendorPage.includes('data-agr-doc') && vendorPage.includes('data-field-type="signature"') && vendorPage.includes('data-field-type="initials"'), 'creator signing page missing document fields');
+  assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step or disabled Sign button');
   assert(vendorPage.includes('header-cta') && vendorPage.includes('id="agr-signing"') && vendorPage.includes('Saving your signed agreement'), 'creator signing page missing yellow actions or Signing progress');
   const mattPage = await (await fetch(base3 + '/agreement/' + mattToken[1])).text();
-  assert(mattPage.includes('aria-label="Sign here, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, waiting"'), 'Matt countersign page did not show his sign and initial tags and grey creator initials');
-  assert(!mattPage.includes('aria-label="Sign here, creator"'), 'Matt countersign page showed the creator sign tag as his action');
+  assert(mattPage.includes('data-agr-doc') && mattPage.includes('data-field-type="signature"') && mattPage.includes('Matthew Morrow'), 'Matt countersign page missing his document fields');
   assert(mattPage.includes('header-cta') && mattPage.includes('id="agr-signing"') && mattPage.includes('id="agr-adopt-btn"'), 'Matt countersign page missing yellow actions or Signing progress');
   assert(!vendorPage.includes('Continue to payment'), 'unsigned vendor page offered payment');
   const vendorMissingSpots = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
@@ -760,7 +829,7 @@ function assertBase64Pdf(content, label) {
   const vendorSigned = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Will Worthington', 'init1,init2,init3,sign', 'WW'),
+    body: await fieldSignBody(base3, vendorToken[1], 'Will Worthington', 'WW'),
     redirect: 'manual',
   });
   assert(vendorSigned.status === 303 && String(vendorSigned.headers.get('location') || '') === '/agreement/' + vendorToken[1], 'vendor sign did not skip the payment step: ' + vendorSigned.headers.get('location'));
@@ -769,13 +838,10 @@ function assertBase64Pdf(content, label) {
   assert(vendorPartial.initials_json && vendorPartial.initials_json.includes('"WW"') && vendorPartial.initials_json.includes('"at"'), 'creator initials were not stored with the signature');
   const partialPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
   assert(partialPage.includes('fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed'), 'partial vendor page missing the countersign note');
-  assert(partialPage.includes('By: Will Worthington') || partialPage.includes('Signature: Will Worthington'), 'creator signature was not filled into the agreement');
-  assert(partialPage.includes('Creator initials: WW'), 'creator initials were not rendered back into the agreement');
-  assert(partialPage.includes('data:image/png;base64,'), 'creator signature or initials image was not rendered back into the agreement');
   const adamSigned = await fetch(base3 + '/agreement/' + adamToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Adam Vanderloop', 'ainit1,ainit2,ainit3,sign', 'AV'),
+    body: await fieldSignBody(base3, adamToken[1], 'Adam Vanderloop', 'AV'),
     redirect: 'manual',
   });
   assert(adamSigned.status === 303, 'Adam countersign failed');
@@ -784,7 +850,7 @@ function assertBase64Pdf(content, label) {
   const mattSigned = await fetch(base3 + '/agreement/' + mattToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Matthew Morrow', 'minit1,minit2,minit3,sign', 'MM'),
+    body: await fieldSignBody(base3, mattToken[1], 'Matthew Morrow', 'MM'),
     redirect: 'manual',
   });
   assert(mattSigned.status === 303, 'Matt countersign failed');
@@ -895,7 +961,7 @@ function assertBase64Pdf(content, label) {
   const signed4 = await fetch(base4 + '/agreement/' + token4 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4 },
-    body: signBody('Avery Cole', 'init1,sign', 'AC'),
+    body: await fieldSignBody(base4, token4, 'Avery Cole', 'AC'),
     redirect: 'manual',
   });
   assert(signed4.status === 303, 'sign after copied link failed');
@@ -1138,23 +1204,20 @@ function assertBase64Pdf(content, label) {
   const quoteToken = (quoteDetail.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
   assert(quoteToken, 'smart quote signing link missing');
   const quotePage = await (await fetch(base7 + '/agreement/' + quoteToken)).text();
-  assert(quotePage.includes('smart quotes'), 'signing page missing the smart quote text');
+  assert(quotePage.includes('data-agr-doc'), 'signing page missing the document pages');
   const quoteSigned = await fetch(base7 + '/agreement/' + quoteToken + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7 },
-    body: signBody('Quote Client', 'init1,sign', 'QC'),
+    body: await fieldSignBody(base7, quoteToken, 'Quote Client', 'QC'),
     redirect: 'manual',
   });
   assert(quoteSigned.status === 303, 'smart quote sign failed: ' + quoteSigned.status);
-  const quoteAfter = db7.prepare('SELECT rendered_html, pdf_key FROM agreement_deals WHERE id = ?').get(quoteDeal.id);
-  assert(quoteAfter && quoteAfter.rendered_html.includes('“smart quotes”') && quoteAfter.pdf_key, 'smart quote agreement was not frozen into a PDF');
+  const quoteAfter = db7.prepare('SELECT rendered_html, pdf_key, doc_snapshot_json FROM agreement_deals WHERE id = ?').get(quoteDeal.id);
+  assert(quoteAfter && quoteAfter.pdf_key && quoteAfter.doc_snapshot_json, 'document agreement was not frozen into a PDF snapshot');
   const quotePdf = db7.prepare('SELECT body FROM agreement_files WHERE key = ?').get(quoteAfter.pdf_key);
   assertPdfStructure(quotePdf && quotePdf.body, 'smart quote PDF');
-  const quotePdfBuf = pdfBytes(quotePdf && quotePdf.body);
   const quotePdfText = pdfInflatedText(quotePdf && quotePdf.body).replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
-  assert(quotePdfText.includes('\x93') && quotePdfText.includes('\x94'), 'smart quote PDF did not encode curly quotes as WinAnsi');
-  assert(quotePdfText.includes('[x]'), 'smart quote PDF did not map the check mark');
-  assert(quotePdfText.includes('Page 1 of'), 'smart quote PDF missing page numbers');
+  assert(quotePdfText.includes('Certificate of completion') && quotePdfText.includes('SHA-256 of the signed document'), 'signed PDF missing the certificate page');
   assert(postmarkCalls.length >= 1, 'Postmark was not used after the EMAIL binding rejected the customer');
   const postmarkBody = JSON.parse(postmarkCalls[postmarkCalls.length - 1].opts.body);
   assert(postmarkBody.Attachments && postmarkBody.Attachments[0], 'Postmark signed copy missing the PDF attachment');

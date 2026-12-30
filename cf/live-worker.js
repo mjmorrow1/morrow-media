@@ -767,7 +767,7 @@ const cookieSet = (v, maxAge) => `${COOKIE}=${v}; Path=/; HttpOnly; Secure; Same
 
 function adminHeaders(extra = {}, nonce = '') {
   return { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow', 'x-frame-options': 'DENY', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff',
-    'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${nonce ? `'nonce-${nonce}'` : "'none'"}; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`, ...extra };
+    'content-security-policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; script-src ${nonce ? `'nonce-${nonce}' 'self'` : "'none'"}; worker-src 'self' blob:; img-src 'self' data: blob:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`, ...extra };
 }
 const adminJson = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex', ...extra } });
 
@@ -3746,17 +3746,17 @@ const SETUP_SECTIONS = [
       {
         n: 19,
         title: 'Apply the agreements D1 schema',
-        task: ['Apply the additive SQL in cf/agreements-schema.sql to D1 morrow-media-crm. This creates the deal, signing, commission, rate-limit, and agreement template tables. Do not drop or rewrite existing tables.'],
+        task: ['Apply the additive SQL in cf/agreements-schema.sql to D1 morrow-media-crm. This creates the deal, signing, commission, rate-limit, agreement template, document template, and template field tables. Do not drop or rewrite existing tables.'],
         why: 'E-sign cannot store a deal, a frozen agreement hash, or a commission row until these tables exist.',
         needs: 'Owner approval and access to D1 morrow-media-crm.',
         statuses: [{ tone: 'pending', text: 'The agreements schema is in this source and has not been applied to production D1 by this change.' }],
-        check: 'Confirm agreement_deals, agreement_templates, agreement_commissions, and agreement_files exist, and that the website-plan template is the Website Services Agreement.',
+        check: 'Confirm agreement_deals, agreement_templates, agreement_doc_templates, agreement_template_fields, agreement_commissions, and agreement_files exist.',
         refs: [{ label: 'Deals', href: '/admin/deals' }],
       },
       {
         n: 20,
         title: 'Create the agreements R2 bucket',
-        task: ['Create R2 bucket southbridge-agreements and bind it to Worker morrow-media as AGREEMENTS. Signed PDFs and the certificate of completion are stored in that bucket.'],
+        task: ['Create R2 bucket southbridge-agreements and bind it to Worker morrow-media as AGREEMENTS. Signed PDFs, uploaded template PDFs, and pre-rendered page images are stored in that bucket. If the bucket is not bound, the same files are stored in D1 agreement_files.'],
         why: 'The signed PDF needs durable file storage outside the Worker bundle.',
         needs: 'Owner approval and Cloudflare R2 access.',
         statuses: [{ tone: 'pending', text: 'The southbridge-agreements bucket and AGREEMENTS binding are not created by this change.' }],
@@ -3765,6 +3765,16 @@ const SETUP_SECTIONS = [
       },
       {
         n: 21,
+        title: 'Upload agreement PDFs and place fields',
+        task: ['Sign in as the owner and open Document templates. Upload the original PDF for the Vendor Creator Agreement, Base Plan, Full Business Suite, or Premier Suite. The field editor shows each page. Place Signature, Initials, Date signed, Full name, Text, and Checkbox fields, choose the role, and mark required fields. Use Cover underlying text when a printed name in the uploaded PDF should be replaced by a merge value such as customer_name. Use Add initials to every page for a role. Save the fields. A website plan with no uploaded PDF uses a generated base document. Deals already sent keep the earlier signing page. A newly sent deal stores a snapshot of that template version and field layout.'],
+        why: 'The signed PDF should stay the original document, with signatures and values stamped at the placed coordinates.',
+        needs: 'Owner sign-in, the agreements schema, and the original PDF. Do not commit a real agreement PDF to the public repository.',
+        statuses: [{ tone: 'pending', text: 'The template upload and field editor are in this source. The real vendor PDF has not been uploaded, and this change has not been deployed.' }],
+        check: 'After an approved deploy and schema apply, upload a synthetic PDF, place a signature and initials, send a test agreement, and confirm the signing page shows the page images and yellow fields.',
+        refs: [{ label: 'Document templates', href: '/admin/agreements/documents' }, { label: 'Deals', href: '/admin/deals' }],
+      },
+      {
+        n: 22,
         title: 'Send signing mail to customer addresses',
         task: ['Keep the existing EMAIL binding with destination_address matt@sbridgemedia.com so owner copies and form alerts still send. Customer mail needs a separate path. On this account, Email Sending currently reports recipient_mode verified_only, and the only verified destination is matt@sbridgemedia.com. notify.sbridgemedia.com has Email Routing records, and it is not onboarded to Email Sending. There are no cf-bounce.notify.sbridgemedia.com records. To send from Cloudflare, upgrade the account to the Workers Paid plan, onboard notify.sbridgemedia.com in Email Service, Email Sending, and let Cloudflare add the cf-bounce MX, SPF, DKIM, and DMARC records. Then add a second send_email binding named EMAIL_SEND with no destination_address and allowed_sender_addresses set to noreply@notify.sbridgemedia.com. Do not remove the restricted EMAIL binding. If Workers Paid is not available, set one Worker secret instead: RESEND_API_KEY or POSTMARK_SERVER_TOKEN, after verifying notify.sbridgemedia.com with that provider and adding the DNS records the provider shows. The Worker tries EMAIL_SEND, then EMAIL, then Resend, then Postmark. If customer mail fails, the deal is still saved, the failure is logged, and admin shows the signing link with a Copy button.'],
         why: 'The current EMAIL binding can deliver only to matt@sbridgemedia.com, so customers never receive the signing link.',
@@ -3777,7 +3787,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'Sales', href: '/admin/sales' }, { label: 'Deals', href: '/admin/deals' }, { label: 'Email Sending', href: 'https://developers.cloudflare.com/email-service/get-started/send-emails/' }, { label: 'Send bindings', href: 'https://developers.cloudflare.com/email-service/configuration/send-bindings/' }],
       },
       {
-        n: 22,
+        n: 23,
         title: 'Add Stripe secrets later',
         task: ['E-sign works before Stripe is connected. Leave STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, and STRIPE_WEBHOOK_SECRET unset until the SouthBridge Stripe account review is finished. Admin then shows Stripe not connected, and the signed page says Payment link will follow. After the keys exist, set those three Worker secrets. Checkout turns on with no code change.'],
         why: 'The Stripe account is still under review, and card charging must stay off until the keys are available.',
@@ -3787,7 +3797,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'Deals', href: '/admin/deals' }],
       },
       {
-        n: 23,
+        n: 24,
         title: 'Add the Stripe webhook when keys exist',
         task: ['When the Stripe secrets are set, add a webhook endpoint at https://sbridgemedia.com/api/stripe/webhook for checkout.session.completed, invoice.paid, and invoice.payment_failed. Unsigned requests are rejected. The webhook does not process events while Stripe is not connected.'],
         why: 'The webhook updates deal status and creates the commission ledger row when the first invoice is paid.',
@@ -3797,7 +3807,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'Stripe webhooks', href: 'https://docs.stripe.com/webhooks' }],
       },
       {
-        n: 24,
+        n: 25,
         title: 'Payments and outbound notifications',
         optional: true,
         task: ['Card checkout for invoices is covered in the previous step. Add transactional email or calendar email invitations only if the owner asks. Stored forms and a business mailbox do not send those messages by themselves.'],
@@ -3815,7 +3825,7 @@ const SETUP_SECTIONS = [
     intro: 'A home page that loads is not the same as a site someone can operate next month.',
     steps: [
       {
-        n: 25,
+        n: 26,
         title: 'Backups, monitoring, and launch approval',
         task: ['Keep private source backups, D1 exports, a restore drill, a DNS inventory, uptime and error checks, and a rollback plan. Preserve live override records when planning recovery. No complete backup routine or restore drill is evidenced here.'],
         why: 'The site is not operationally ready only because the home page loads.',
@@ -12004,7 +12014,7 @@ async function workerFetch(req, env, ctx) {
     if (p === '/admin' || p.startsWith('/admin/')) return admin(req, env, url, p, ctx);
     if (p.startsWith('/cal/')) return icsFeed(req, env, url, p);
     if (p === '/api/authentisign/webhook') return authentisignWebhook(req);
-    if (p.startsWith('/agreement/')) { const signed = await agreementsPublic(req, env, url, p); if (signed) return signed; }
+    if (p.startsWith('/agreement/') || p.startsWith('/agreement-assets/')) { const signed = await agreementsPublic(req, env, url, p); if (signed) return signed; }
     if (p === '/api/stripe/webhook') {
       if (typeof agreementsWebhookGate === 'function') { const limited = await agreementsWebhookGate(req, env); if (limited) return limited; }
       return stripeWebhook(req, env);
