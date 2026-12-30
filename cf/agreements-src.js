@@ -944,9 +944,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab) {
   const deals = await agrListDeals(env, who, '');
   const commByDeal = await agrCommissionMap(env, who);
   const totals = agrCommissionTotals(deals, commByDeal);
-  const full = await agrPlan(env, 'full');
-  const fullNote = full && full.commission_cents > 0 ? 'Full Business Suite commission is ' + agrMoney(full.commission_cents) + '.' : 'Full Business Suite commission uses the amount set by the owner.';
-  const body = `    <p class="agr-lead">Commission is paid when the money is received. Base Plan commission is $300. ${agrEsc(fullNote)} All sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
+  const body = `
     ${agrTotalsTable(totals)}
     <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
     <h2>Send an agreement</h2>

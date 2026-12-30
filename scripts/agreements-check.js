@@ -387,7 +387,7 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('<span>Sales Representative commission</span>') && !salesHtml.includes('AE commission') && !salesHtml.includes('Account Executive'), 'rep screen has incorrect commission label');
   const passwordPage = await (await fetch(base3 + '/admin/deals?tab=password', { headers: { cookie: repCookie } })).text();
   assert(passwordPage.includes('action="/admin/deals/password"'), 'rep password screen missing password form');
-  assert(salesHtml.includes('Base Plan commission is $300'), 'rep screen missing the Base Plan commission');
+  assert(!salesHtml.includes('Base Plan commission is $300'), 'rep screen still shows the removed introductory paragraph');
   assert(!salesHtml.includes('>Users<') && !salesHtml.includes('>Permissions<') && !salesHtml.includes('Setup guide') && !salesHtml.includes('>CRM<'), 'rep nav still shows owner sections');
   assert(!salesHtml.includes('Agreement template') && !salesHtml.includes('Commission settings'), 'rep screen still shows owner agreement tools');
   const salesBody = (salesHtml.match(/<div class="agr-rep agr-sales"[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
