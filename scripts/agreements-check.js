@@ -558,8 +558,19 @@ async function signStripe(secret, payload) {
   assert(vendorDeal && vendorDeal.plan_key === 'vendor' && vendorDeal.commission_cents === 0 && vendorDeal.customer_phone === '561-757-9954' && vendorDeal.social_handle === '@urbanfloridafishing' && vendorDeal.rep_email === 'matt@sbridgemedia.com', 'vendor deal was not stored without a plan commission');
   const vendorList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
   assert(vendorList.includes('Will Worthington') && vendorList.includes('Vendor Creator Agreement') && vendorList.includes('N/A'), 'owner sales list missing the vendor agreement type or N/A payment');
-  const vendorToken = String(emails3[emails3.length - 1].text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  const vendorMail = emails3.find((msg) => String(msg.to || '').includes('urbanfloridafishing@gmail.com') && String(msg.subject || '').includes('Vendor Creator Agreement'));
+  const vendorToken = String(vendorMail && vendorMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
   assert(vendorToken, 'vendor signing email missing token');
+  const mattMail = emails3.find((msg) => String(msg.to || '').includes('matt@sbridgemedia.com') && String(msg.subject || '').includes('countersign'));
+  const adamMail = emails3.find((msg) => String(msg.to || '').includes('adam@sbridgemedia.com') && String(msg.subject || '').includes('countersign'));
+  assert(mattMail && adamMail, 'vendor send did not email both countersign links');
+  const mattToken = String(mattMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  const adamToken = String(adamMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
+  assert(mattToken && adamToken && mattToken[1] !== adamToken[1] && mattToken[1] !== vendorToken[1], 'countersign tokens were not unique');
+  assert(vendorList.includes('Matt signing link') && vendorList.includes('Adam signing link'), 'owner sales page missing countersign links');
+  assert(vendorList.includes('Creator pending') && vendorList.includes('Matt pending') && vendorList.includes('Adam pending'), 'owner sales page missing countersign status');
+  const ownerDealRows = await (await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } })).text();
+  assert(ownerDealRows.includes('Matt signing link') && ownerDealRows.includes('Adam signing link'), 'owner deals page missing countersign links');
   const vendorPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
   assert(vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
   assert(vendorPage.includes('and Will Worthington (&quot;Creator&quot;), who publishes content under the brand Urban Florida Fishing (@urbanfloridafishing)'), 'vendor agreement missing the filled creator preamble');
@@ -574,15 +585,47 @@ async function signStripe(secret, payload) {
     redirect: 'manual',
   });
   assert(vendorSigned.status === 303 && String(vendorSigned.headers.get('location') || '') === '/agreement/' + vendorToken[1], 'vendor sign did not skip the payment step: ' + vendorSigned.headers.get('location'));
+  const vendorPartial = db3.prepare('SELECT status, rendered_sha256, signed_at, pdf_key FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
+  assert(vendorPartial && vendorPartial.signed_at && vendorPartial.status !== 'signed' && !vendorPartial.rendered_sha256 && !vendorPartial.pdf_key, 'creator signature locked the vendor agreement before countersignatures');
+  const partialPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
+  assert(partialPage.includes('fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed'), 'partial vendor page missing the countersign note');
+  assert(partialPage.includes('By: Will Worthington') || partialPage.includes('Signature: Will Worthington'), 'creator signature was not filled into the agreement');
+  const adamSigned = await fetch(base3 + '/agreement/' + adamToken[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'consent=1&signer_name=Adam+Vanderloop',
+    redirect: 'manual',
+  });
+  assert(adamSigned.status === 303, 'Adam countersign failed');
+  const afterAdam = db3.prepare('SELECT status, rendered_sha256 FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
+  assert(afterAdam && afterAdam.status !== 'signed' && !afterAdam.rendered_sha256, 'Adam signature locked the agreement before Matt signed');
+  const mattSigned = await fetch(base3 + '/agreement/' + mattToken[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: 'consent=1&signer_name=Matthew+Morrow',
+    redirect: 'manual',
+  });
+  assert(mattSigned.status === 303, 'Matt countersign failed');
   const vendorPay = await fetch(base3 + '/agreement/' + vendorToken[1] + '/pay', { redirect: 'manual' });
   const vendorPayHtml = await vendorPay.text();
   assert(vendorPay.status === 200 && vendorPayHtml.includes('There is no payment step'), 'vendor payment page started checkout');
-  const vendorAfter = db3.prepare('SELECT status, rendered_sha256, paid_at FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
-  assert(vendorAfter && vendorAfter.status === 'signed' && vendorAfter.rendered_sha256 && !vendorAfter.paid_at, 'vendor agreement was not signed and locked');
+  const vendorAfter = db3.prepare('SELECT status, rendered_html, rendered_sha256, paid_at, pdf_key FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
+  assert(vendorAfter && vendorAfter.status === 'signed' && vendorAfter.rendered_sha256 && vendorAfter.pdf_key && !vendorAfter.paid_at, 'vendor agreement was not signed and locked after all three signatures');
+  assert(vendorAfter.rendered_html.includes('By: Matthew Morrow') && vendorAfter.rendered_html.includes('By: Adam Vanderloop') && vendorAfter.rendered_html.includes('Signature: Will Worthington'), 'final vendor agreement missing the three signatures');
   const vendorComm = db3.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').get(vendorDeal.id);
   assert(!vendorComm, 'vendor agreement created a plan commission');
   const vendorSignedList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
   assert(vendorSignedList.includes('Signed') && vendorSignedList.includes('N/A'), 'signed vendor agreement missing Signed or N/A');
+  const repVendorSend = await fetch(base3 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3, cookie: newCookie },
+    body: 'plan_key=vendor&creator_name=Riley+Chen&brand_name=Chen+Outdoors&social_handle=chenoutdoors&creator_email=riley%40example.com&creator_phone=727-555-0148',
+    redirect: 'manual',
+  });
+  assert(repVendorSend.status === 303, 'rep vendor send failed: ' + repVendorSend.status);
+  const repVendor = await (await fetch(base3 + '/admin/deals', { headers: { cookie: newCookie } })).text();
+  assert(repVendor.includes('Riley Chen') && repVendor.includes('Creator pending') && repVendor.includes('Matt pending') && repVendor.includes('Adam pending'), 'rep screen missing countersign status');
+  assert(!repVendor.includes('Matt signing link') && !repVendor.includes('Adam signing link'), 'rep screen exposed countersign links');
 
   server3.close();
 

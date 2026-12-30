@@ -68,6 +68,27 @@ CREATE INDEX IF NOT EXISTS agreement_deals_email ON agreement_deals (customer_em
 CREATE INDEX IF NOT EXISTS agreement_deals_session ON agreement_deals (stripe_checkout_session_id);
 CREATE INDEX IF NOT EXISTS agreement_deals_sub ON agreement_deals (stripe_subscription_id);
 
+CREATE TABLE IF NOT EXISTS agreement_countersigns (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  deal_id INTEGER NOT NULL,
+  role TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  token_expires_at TEXT NOT NULL,
+  sign_token_enc TEXT,
+  signer_name TEXT,
+  signed_at TEXT,
+  signer_ip TEXT,
+  signer_ua TEXT,
+  consent_text TEXT,
+  consent_at TEXT,
+  signature_png TEXT,
+  created_at TEXT,
+  UNIQUE(deal_id, role)
+);
+CREATE INDEX IF NOT EXISTS agreement_countersigns_deal ON agreement_countersigns (deal_id, role);
+
 CREATE TABLE IF NOT EXISTS agreement_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   deal_id INTEGER NOT NULL REFERENCES agreement_deals(id),

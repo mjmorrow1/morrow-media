@@ -4,6 +4,10 @@
 const AGR_FROM = 'noreply@notify.sbridgemedia.com';
 const AGR_FROM_NAME = 'SouthBridge Media Website';
 const AGR_OWNER = 'matt@sbridgemedia.com';
+const AGR_COUNTERSIGNERS = [
+  { role: 'matt', name: 'Matthew Morrow', title: 'Member', email: 'matt@sbridgemedia.com' },
+  { role: 'adam', name: 'Adam Vanderloop', title: 'Member', email: 'adam@sbridgemedia.com' },
+];
 const AGR_STATUSES = ['sent', 'viewed', 'signed', 'paid', 'active', 'past_due', 'void'];
 const AGR_STATUS_LABEL = { sent: 'Sent', viewed: 'Viewed', signed: 'Signed', paid: 'Paid', active: 'Active', past_due: 'Past due', void: 'Void' };
 const AGR_PLANS = {
@@ -146,13 +150,13 @@ This Vendor Creator Agreement (this "Agreement") is entered into as of the date 
 Signed as of the Effective Date.
 
 SOUTHBRIDGE MEDIA, LLC
-By: _________________________________ Date: ______________
+By: {{matt_by}} Date: {{matt_date}}
 Name: Matthew Morrow, Member
-By: _________________________________ Date: ______________
+By: {{adam_by}} Date: {{adam_date}}
 Name: Adam Vanderloop, Member
 
 CREATOR
-Signature: _________________________________ Date: ______________
+Signature: {{creator_by}} Date: {{creator_date}}
 Name: {{creator_name}}
 Company / Social Media Brand: {{brand}} ({{handle}})
 Email: {{email}}
@@ -340,9 +344,24 @@ async function agrLoginHome(env, hit) {
   if (await usersHas(who, env, 'agreements')) return '/admin/deals';
   return '/admin';
 }
+function agrSignDate(iso) {
+  if (!iso) return '______________';
+  return new Date(iso).toLocaleDateString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'long', day: 'numeric' });
+}
+function agrVendorComplete(deal) {
+  if (!deal || !deal.signed_at) return false;
+  const signs = deal._signs || {};
+  return !!(signs.matt && signs.matt.signed_at && signs.adam && signs.adam.signed_at);
+}
 function agrSigningLabel(deal) {
   if (!deal) return '';
   if (deal.status === 'void') return deal.signed_at ? 'Signed, then voided' : 'Void';
+  if (agrIsVendor(deal)) {
+    if (agrVendorComplete(deal) || deal.status === 'signed') return 'Signed';
+    const signs = deal._signs || {};
+    const bit = (label, at) => label + (at ? ' signed' : ' pending');
+    return [bit('Creator', deal.signed_at), bit('Matt', signs.matt && signs.matt.signed_at), bit('Adam', signs.adam && signs.adam.signed_at)].join(', ');
+  }
   if (deal.signed_at || deal.status === 'signed' || deal.status === 'paid' || deal.status === 'active' || deal.status === 'past_due') return 'Signed';
   if (deal.status === 'viewed') return 'Viewed';
   return 'Sent';
@@ -391,6 +410,7 @@ async function agrEnsure(env) {
     `CREATE TABLE IF NOT EXISTS agreement_files (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body BLOB NOT NULL, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, bucket TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS agreement_stripe_events (id TEXT PRIMARY KEY, type TEXT, at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_countersigns (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, sign_token_enc TEXT, signer_name TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, created_at TEXT, UNIQUE(deal_id, role))`,
   ];
   for (const s of sql) await env.DB.prepare(s).run();
   await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '60000', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
@@ -417,10 +437,14 @@ async function agrEnsure(env) {
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN sign_token_enc TEXT').run(); } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN customer_phone TEXT').run(); } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN social_handle TEXT').run(); } catch (_) {}
-  const vendorTpl = await env.DB.prepare(`SELECT id FROM agreement_templates WHERE slug = 'vendor-creator'`).first();
+  const vendorTpl = await env.DB.prepare(`SELECT id, body, updated_by FROM agreement_templates WHERE slug = 'vendor-creator'`).first();
   if (!vendorTpl) {
     await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('vendor-creator', ?, ?, 'system', ?)`).bind(AGR_VENDOR_TITLE, AGR_VENDOR_BODY, agrNow()).run();
+  } else if (String(vendorTpl.updated_by || '') === 'system' && !String(vendorTpl.body || '').includes('{{matt_by}}')) {
+    await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_at = ? WHERE slug = 'vendor-creator'`).bind(AGR_VENDOR_TITLE, AGR_VENDOR_BODY, agrNow()).run();
   }
+  const vendorDeals = (await env.DB.prepare(`SELECT * FROM agreement_deals WHERE plan_key = 'vendor' AND status != 'void'`).all()).results || [];
+  for (const deal of vendorDeals) await agrEnsureCountersigns(env, deal);
 }
 
 async function agrSetting(env, key, fallback) {
@@ -492,6 +516,12 @@ function agrFill(template, deal, plan) {
     handle,
     email: deal.customer_email,
     phone: deal.customer_phone,
+    matt_by: deal._signs && deal._signs.matt && deal._signs.matt.signed_at ? (deal._signs.matt.signer_name || '_________________________________') : '_________________________________',
+    matt_date: agrSignDate(deal._signs && deal._signs.matt && deal._signs.matt.signed_at),
+    adam_by: deal._signs && deal._signs.adam && deal._signs.adam.signed_at ? (deal._signs.adam.signer_name || '_________________________________') : '_________________________________',
+    adam_date: agrSignDate(deal._signs && deal._signs.adam && deal._signs.adam.signed_at),
+    creator_by: deal.signed_at ? (deal.signer_name || '_________________________________') : '_________________________________',
+    creator_date: agrSignDate(deal.signed_at),
   };
   return String(template || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => (map[k] != null ? String(map[k]) : ''));
 }
@@ -565,6 +595,9 @@ function agrBuildPdf(deal, plan) {
     'Signer name: ' + (deal.signer_name || ''),
     'Signer email: ' + (deal.signer_email || ''),
     'Signed at (UTC): ' + (deal.signed_at || ''),
+    agrIsVendor(deal) ? 'Matthew Morrow signed at (UTC): ' + ((deal._signs && deal._signs.matt && deal._signs.matt.signed_at) || '') : '',
+    agrIsVendor(deal) ? 'Adam Vanderloop signed at (UTC): ' + ((deal._signs && deal._signs.adam && deal._signs.adam.signed_at) || '') : '',
+    agrIsVendor(deal) ? 'Effective Date (UTC): ' + (deal._effective || '') : '',
     'IP address: ' + (deal.signer_ip || ''),
     'User agent: ' + (deal.signer_ua || ''),
     'Consent: ' + (deal.consent_text || ''),
@@ -773,21 +806,123 @@ async function agrDealSignLink(env, deal, origin) {
   if (!token) return '';
   return String(origin || '').replace(/\/$/, '') + '/agreement/' + token;
 }
-function agrCopyLinkHtml(id, link) {
+function agrCopyLinkHtml(id, link, label) {
   if (!link) return '';
   const inputId = 'sign-link-' + id;
-  return `<div class="agr-copy"><input id="${inputId}" readonly value="${agrEsc(link)}" aria-label="Signing link"><button class="agr-btn sec" type="button" data-copy="${inputId}">Copy</button></div>`;
+  const name = label || 'Signing link';
+  return `<div class="agr-copy"><input id="${inputId}" readonly value="${agrEsc(link)}" aria-label="${agrEsc(name)}"><button class="agr-btn sec" type="button" data-copy="${inputId}" aria-label="Copy ${agrEsc(name)}">Copy</button></div>`;
 }
-async function agrSignLinksHtml(env, deals, origin) {
+async function agrCountersignRows(env, dealId) {
+  return (await env.DB.prepare('SELECT * FROM agreement_countersigns WHERE deal_id = ? ORDER BY id ASC').bind(dealId).all()).results || [];
+}
+async function agrAttachSigns(env, deal) {
+  if (!deal || !agrIsVendor(deal)) return deal;
+  const rows = await agrCountersignRows(env, deal.id);
+  const signs = {};
+  for (const row of rows) signs[row.role] = row;
+  deal._signs = signs;
+  return deal;
+}
+async function agrAttachSignsList(env, deals) {
+  for (const deal of deals || []) await agrAttachSigns(env, deal);
+  return deals;
+}
+async function agrCountersignLink(env, row, origin) {
+  if (!row || row.signed_at) return '';
+  const token = await agrOpenToken(env, row.sign_token_enc);
+  if (!token) return '';
+  return String(origin || '').replace(/\/$/, '') + '/agreement/' + token;
+}
+async function agrEnsureCountersigns(env, deal) {
+  if (!deal || !agrIsVendor(deal) || deal.status === 'void') return;
+  const ttlH = Number(await agrSetting(env, 'sign_ttl_hours', '336')) || 336;
+  const exp = deal.token_expires_at || new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
+  for (const person of AGR_COUNTERSIGNERS) {
+    const existing = await env.DB.prepare('SELECT id FROM agreement_countersigns WHERE deal_id = ? AND role = ?').bind(deal.id, person.role).first();
+    if (existing) continue;
+    const token = agrToken();
+    const tokenHash = await agrSha256(token);
+    const tokenEnc = await agrSealToken(env, token);
+    await env.DB.prepare('INSERT INTO agreement_countersigns (deal_id, role, name, email, token_hash, token_expires_at, sign_token_enc, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(deal.id, person.role, person.name, person.email, tokenHash, exp, tokenEnc, agrNow()).run();
+  }
+  await agrAttachSigns(env, deal);
+  if (deal.status === 'signed' && !agrVendorComplete(deal)) {
+    await env.DB.prepare(`UPDATE agreement_deals SET status = 'viewed', rendered_html = NULL, rendered_sha256 = NULL, pdf_key = NULL, updated_at = ? WHERE id = ?`).bind(agrNow(), deal.id).run();
+    deal.status = 'viewed';
+    deal.rendered_html = null;
+    deal.rendered_sha256 = null;
+    deal.pdf_key = null;
+  }
+}
+async function agrSendCountersignMail(env, deal, origin) {
+  await agrEnsureCountersigns(env, deal);
+  const rows = await agrCountersignRows(env, deal.id);
+  for (const row of rows) {
+    if (row.signed_at) continue;
+    const link = await agrCountersignLink(env, row, origin);
+    if (!link) continue;
+    const mail = await agrSendEmail(env, row.email, 'Please countersign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + row.name + ',\n\nA Vendor Creator Agreement for ' + deal.business_name + ' needs your signature as ' + row.name + ', Member.\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + row.token_expires_at + ' UTC.\n\nSouthBridge Media');
+    if (!mail.ok) await agrEvent(env, deal.id, 'email_failed', row.name + ' countersign email failed: ' + mail.error, row.email);
+    else await agrEvent(env, deal.id, 'countersign_sent', 'Countersign link sent to ' + row.email + '.', row.email);
+  }
+}
+async function agrFinalizeVendor(env, deal, plan) {
+  await agrAttachSigns(env, deal);
+  if (!agrVendorComplete(deal) || deal.rendered_sha256) return deal;
+  const tpl = await agrTemplate(env, deal);
+  const rendered = agrFill(tpl.body, deal, plan);
+  const sha = await agrSha256(rendered);
+  const dates = [deal.signed_at, deal._signs.matt.signed_at, deal._signs.adam.signed_at].sort();
+  const effective = dates[dates.length - 1];
+  await env.DB.prepare(`UPDATE agreement_deals SET status = 'signed', rendered_html = ?, rendered_sha256 = ?, updated_at = ? WHERE id = ? AND rendered_sha256 IS NULL`)
+    .bind(rendered, sha, agrNow(), deal.id).run();
+  const frozen = await agrDealById(env, deal.id);
+  if (!frozen || frozen.rendered_sha256 !== sha) return frozen;
+  await agrAttachSigns(env, frozen);
+  frozen._effective = effective;
+  const pdfBytes = agrBuildPdf(frozen, plan);
+  const key = 'agreements/' + frozen.public_id + '.pdf';
+  await agrStoreFile(env, key, pdfBytes, 'application/pdf');
+  await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
+  await agrEvent(env, deal.id, 'signed', 'Fully executed. Hash ' + sha + '. Effective Date ' + effective + '.', 'system');
+  const mailText = 'Attached is the fully executed SouthBridge Media Vendor Creator Agreement for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nEffective Date (UTC): ' + effective + '\n';
+  const customerMail = await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
+  if (!customerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to customer failed: ' + customerMail.error, frozen.customer_email);
+  const ownerMail = await agrSendEmail(env, AGR_OWNER, 'Signed Vendor Creator Agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+  if (!ownerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to owner failed: ' + ownerMail.error, AGR_OWNER);
+  const adamMail = await agrSendEmail(env, 'adam@sbridgemedia.com', 'Signed Vendor Creator Agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+  if (!adamMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to Adam Vanderloop failed: ' + adamMail.error, 'adam@sbridgemedia.com');
+  return frozen;
+}
+async function agrCounterLinksHtml(env, deal, origin) {
+  if (!agrIsVendor(deal) || deal.status === 'void') return '';
+  await agrEnsureCountersigns(env, deal);
+  const rows = await agrCountersignRows(env, deal.id);
+  const bits = [];
+  for (const row of rows) {
+    const label = row.role === 'matt' ? 'Matt' : 'Adam';
+    if (row.signed_at) {
+      bits.push(`<p>${agrEsc(label)} signed.</p>`);
+      continue;
+    }
+    const link = await agrCountersignLink(env, row, origin);
+    bits.push(`<p>${agrEsc(label)} signing link</p>${link ? agrCopyLinkHtml(label + '-' + deal.id, link, label + ' signing link') : '<p class="agr-lead">The signing link is not stored. Send the agreement again to issue one.</p>'}`);
+  }
+  return bits.join('');
+}
+async function agrSignLinksHtml(env, deals, origin, countersignLinks) {
   const open = (deals || []).filter((d) => d.status !== 'void');
   if (!open.length) return '';
   const rows = [];
   for (const deal of open) {
+    await agrAttachSigns(env, deal);
     const link = await agrDealSignLink(env, deal, origin);
     const body = link
       ? agrCopyLinkHtml(deal.id, link)
       : `<form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`;
-    rows.push(`<div class="agr-linkrow"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a>, ${agrEsc(deal.customer_email)}</p>${body}</div>`);
+    const extra = countersignLinks ? await agrCounterLinksHtml(env, deal, origin) : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '');
+    rows.push(`<div class="agr-linkrow"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a>, ${agrEsc(deal.customer_email)}</p>${agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : ''}${body}${extra}</div>`);
   }
   return `<h2>Signing links</h2><p class="agr-lead">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p>${rows.join('')}`;
 }
@@ -1079,7 +1214,7 @@ function agrSalesTabs(title, cls, deals, requested, password, status, base) {
 async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const ownOnly = !!(opts && opts.ownOnly);
   const base = (opts && opts.base) || '/admin/deals';
-  const deals = await agrListDeals(env, who, '', ownOnly);
+  const deals = await agrAttachSignsList(env, await agrListDeals(env, who, '', ownOnly));
   const commByDeal = await agrCommissionMap(env, who, ownOnly);
   const totals = agrCommissionTotals(deals, commByDeal);
   const fromField = ownOnly ? '<input type="hidden" name="from" value="sales">' : '';
@@ -1094,7 +1229,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
     </form>
     <h2>Your agreements</h2>
     ${agrRepDealTable(deals, commByDeal)}
-    ${await agrSignLinksHtml(env, deals, origin)}
+    ${await agrSignLinksHtml(env, deals, origin, ownOnly)}
 `;
   const passwordBody = `    <h1>Change password</h1>
     <form class="agr-form" method="post" action="/admin/deals/password">
@@ -1145,12 +1280,12 @@ async function agreementsAdmin(req, env, url, p, who) {
   if (p === '/admin/deals' && req.method === 'GET') {
     if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
     const status = url.searchParams.get('status') || '';
-    const rows = await agrListDeals(env, who, status);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc(agrTypeName(d))}</td><td>${agrEsc(AGR_STATUS_LABEL[d.status] || d.status)}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
+    const rows = await agrAttachSignsList(env, await agrListDeals(env, who, status));
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td>${agrEsc(agrTypeName(d))}</td><td>${agrEsc(agrIsVendor(d) ? agrSigningLabel(d) : (AGR_STATUS_LABEL[d.status] || d.status))}</td><td>${agrEsc(d.rep_email)}</td><td>${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
-      ${await agrSignLinksHtml(env, rows, usersOrigin(url))}
+      ${await agrSignLinksHtml(env, rows, usersOrigin(url), true)}
       ${agrStatusTabs('/admin/deals', status)}${table}`;
     return agrAdminShell('Deals', 'deals', agrSalesTabs('Deals', 'agr-owner', body.replace('<h1>Deals</h1>', ''), url.searchParams.get('tab') || '', null, status), msg);
   }
@@ -1224,6 +1359,7 @@ async function agreementsAdmin(req, env, url, p, who) {
       ? await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
       : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
     if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
+    if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
     const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and send it to the customer.';
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
@@ -1260,13 +1396,14 @@ async function agreementsAdmin(req, env, url, p, who) {
     const voidForm = deal.status !== 'void' && deal.status !== 'sent' && deal.status !== 'viewed' ? '' : '';
     const canVoid = deal.status !== 'void';
     const body = `<h1>${agrEsc(deal.customer_name)}</h1>
-      <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}, ${agrEsc(agrTypeName(deal))}, ${agrEsc(AGR_STATUS_LABEL[deal.status] || deal.status)}</p>
+      <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}, ${agrEsc(agrTypeName(deal))}, ${agrEsc(agrIsVendor(deal) ? agrSigningLabel(await agrAttachSigns(env, deal)) : (AGR_STATUS_LABEL[deal.status] || deal.status))}</p>
       <div class="agr-actions">
         ${owner ? '<a class="agr-btn sec" href="/admin/sales">Back to sales</a>' : ''}
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
         ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
       </div>
       ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<h2>Signing link</h2>${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}` : `<h2>Signing link</h2><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`)}
+      ${owner && agrIsVendor(deal) ? `<h2>Countersign links</h2>${await agrCounterLinksHtml(env, deal, usersOrigin(url))}` : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '')}
       <dl>
         ${agrIsVendor(deal) ? `<div><dt>Payment</dt><dd>N/A</dd></div><div><dt>Commission</dt><dd>N/A</dd></div>` : `<div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
@@ -1384,26 +1521,45 @@ async function agreementsPublic(req, env, url, p) {
   const token = m[1];
   const action = m[2] || '';
   const hash = await agrSha256(token);
-  const deal = await agrDealByTokenHash(env, hash);
+  let deal = await agrDealByTokenHash(env, hash);
+  let countersign = null;
+  if (!deal) {
+    countersign = await env.DB.prepare('SELECT * FROM agreement_countersigns WHERE token_hash = ?').bind(hash).first();
+    if (countersign) deal = await agrDealById(env, countersign.deal_id);
+  }
   const nonce = b64u(crypto.getRandomValues(new Uint8Array(16)));
   if (!deal || deal.status === 'void') return new Response(agrPublicDoc('Agreement', '<main id="main" class="agr-sign"><h1>This agreement is not available</h1><p>The link is invalid, expired, or voided.</p></main>', nonce), { status: 404, headers: agrPublicHeaders(nonce) });
-  if (deal.token_expires_at && Date.parse(deal.token_expires_at) < Date.now() && !deal.signed_at) {
+  if (agrIsVendor(deal)) await agrEnsureCountersigns(env, deal);
+  await agrAttachSigns(env, deal);
+  const alreadySigned = countersign ? !!countersign.signed_at : !!deal.signed_at;
+  const expiresAt = countersign ? countersign.token_expires_at : deal.token_expires_at;
+  if (expiresAt && Date.parse(expiresAt) < Date.now() && !alreadySigned && !(agrIsVendor(deal) && deal.status === 'signed')) {
     return new Response(agrPublicDoc('Agreement', '<main id="main" class="agr-sign"><h1>This signing link has expired</h1><p>Ask your SouthBridge Media contact to send a new agreement.</p></main>', nonce), { status: 410, headers: agrPublicHeaders(nonce) });
   }
   const plan = await agrPlan(env, deal.plan_key);
   const tpl = await agrTemplate(env, deal);
+  const vendorDone = agrIsVendor(deal) && (deal.status === 'signed' || agrVendorComplete(deal));
 
   if (!action && req.method === 'GET') {
-    if (deal.status === 'sent') {
+    if (!countersign && deal.status === 'sent') {
       await env.DB.prepare(`UPDATE agreement_deals SET status = 'viewed', viewed_at = ?, updated_at = ? WHERE id = ? AND status = 'sent'`).bind(agrNow(), agrNow(), deal.id).run();
       await agrEvent(env, deal.id, 'viewed', 'Customer opened the signing page.', deal.customer_email);
     }
     const rendered = deal.rendered_html || agrFill(tpl.body, deal, plan);
-    const signed = !!deal.signed_at;
+    const signed = countersign ? !!countersign.signed_at : !!deal.signed_at;
+    const vendorNote = agrIsVendor(deal)
+      ? (vendorDone ? '<p>This Vendor Creator Agreement is signed. There is no payment step.</p>' : '<p>This Vendor Creator Agreement is fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed.</p>')
+      : '';
+    const signedNote = countersign
+      ? `<p>This agreement was signed by ${agrEsc(countersign.signer_name)} on ${agrEsc(countersign.signed_at)} UTC.</p>${vendorNote}`
+      : `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p>${agrIsVendor(deal) ? vendorNote : `<p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>`}`;
+    const lead = countersign
+      ? `Please read the agreement, consent to electronic records, and type your full legal name to sign as ${agrEsc(countersign.name)}, Member.`
+      : 'Please read the agreement, consent to electronic records, and type your full legal name to sign.';
     const body = `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
-      <p class="agr-lead">Please read the agreement, consent to electronic records, and type your full legal name to sign.</p>
+      <p class="agr-lead">${lead}</p>
       <div class="agr-doc">${agrEsc(rendered)}</div>
-      ${signed ? `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p>${agrIsVendor(deal) ? '<p>This Vendor Creator Agreement is signed. There is no payment step.</p>' : `<p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>`}` : `
+      ${signed ? signedNote : `
       <form method="post" action="/agreement/${token}/sign">
         <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
         <label><span>Full legal name</span><input name="signer_name" required maxlength="160" autocomplete="name"></label>
@@ -1417,7 +1573,7 @@ async function agreementsPublic(req, env, url, p) {
   }
 
   if (action === 'sign' && req.method === 'POST') {
-    if (deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token + (agrIsVendor(deal) ? '' : '/pay') } });
+    if (countersign ? countersign.signed_at : deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token + (agrIsVendor(deal) || countersign ? '' : '/pay') } });
     const b = await readBody(req);
     const consent = String(b.consent || '') === '1';
     const signer = String(b.signer_name || '').trim().slice(0, 160);
@@ -1427,12 +1583,28 @@ async function agreementsPublic(req, env, url, p) {
     if (signer.length < 2) {
       return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Legal name is required</h1><p>Type your full legal name to sign.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
     }
-    const rendered = agrFill(tpl.body, deal, plan);
-    const sha = await agrSha256(rendered);
     const now = agrNow();
     const ua = String(req.headers.get('user-agent') || '').slice(0, 400);
     const sig = String(b.signature || '');
     const png = sig.startsWith('data:image/png;base64,') ? sig.slice(0, 200000) : '';
+    if (countersign) {
+      await env.DB.prepare(`UPDATE agreement_countersigns SET signer_name = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ? WHERE id = ? AND signed_at IS NULL`)
+        .bind(signer, now, ip, ua, AGR_CONSENT, now, png, countersign.id).run();
+      await agrEvent(env, deal.id, 'countersigned', countersign.name + ' signed as ' + signer + '.', signer);
+      const fresh = await agrDealById(env, deal.id);
+      await agrFinalizeVendor(env, fresh, plan);
+      return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
+    }
+    if (agrIsVendor(deal)) {
+      await env.DB.prepare(`UPDATE agreement_deals SET status = CASE WHEN status = 'sent' THEN 'viewed' ELSE status END, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
+        .bind(signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, now, deal.id).run();
+      await agrEvent(env, deal.id, 'creator_signed', 'Creator signed as ' + signer + '.', signer);
+      const fresh = await agrDealById(env, deal.id);
+      await agrFinalizeVendor(env, fresh, plan);
+      return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
+    }
+    const rendered = agrFill(tpl.body, deal, plan);
+    const sha = await agrSha256(rendered);
     await env.DB.prepare(`UPDATE agreement_deals SET status = 'signed', rendered_html = ?, rendered_sha256 = ?, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
       .bind(rendered, sha, signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, now, deal.id).run();
     const frozen = await agrDealById(env, deal.id);
@@ -1444,19 +1616,20 @@ async function agreementsPublic(req, env, url, p) {
     await agrStoreFile(env, key, pdfBytes, 'application/pdf');
     await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
     await agrEvent(env, deal.id, 'signed', 'Signed by ' + signer + '. Hash ' + sha + '.', signer);
-    const mailText = 'Attached is the signed SouthBridge Media ' + (agrIsVendor(frozen) ? 'Vendor Creator Agreement' : 'website plan agreement') + ' for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
+    const mailText = 'Attached is the signed SouthBridge Media website plan agreement for ' + frozen.business_name + '.\nSHA-256: ' + sha + '\nSigned at (UTC): ' + now + '\n';
     const customerMail = await agrSendEmail(env, frozen.customer_email, 'Your signed SouthBridge Media agreement', mailText, pdfBytes, 'southbridge-agreement.pdf');
     if (!customerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to customer failed: ' + customerMail.error, frozen.customer_email);
-    const ownerMail = await agrSendEmail(env, AGR_OWNER, (agrIsVendor(frozen) ? 'Signed Vendor Creator Agreement: ' : 'Signed website plan agreement: ') + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
+    const ownerMail = await agrSendEmail(env, AGR_OWNER, 'Signed website plan agreement: ' + frozen.business_name, mailText, pdfBytes, 'southbridge-agreement.pdf');
     if (!ownerMail.ok) await agrEvent(env, deal.id, 'email_failed', 'Signed copy to owner failed: ' + ownerMail.error, AGR_OWNER);
-    return new Response(null, { status: 303, headers: { location: '/agreement/' + token + (agrIsVendor(frozen) ? '' : '/pay') } });
+    return new Response(null, { status: 303, headers: { location: '/agreement/' + token + '/pay' } });
   }
 
   if (action === 'pay' && (req.method === 'GET' || req.method === 'POST')) {
-    if (!deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
     if (agrIsVendor(deal)) {
+      if (deal.status !== 'signed') return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
       return new Response(agrPublicDoc('Agreement signed', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>This Vendor Creator Agreement is signed. There is no payment step.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
     }
+    if (!deal.signed_at) return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
     if (!agrStripeReady(env)) {
       return new Response(agrPublicDoc('Agreement signed', '<main id="main" class="agr-sign"><h1>Agreement signed</h1><p>Payment link will follow. Card details are never collected on this website.</p></main>', nonce), { headers: agrPublicHeaders(nonce) });
     }
