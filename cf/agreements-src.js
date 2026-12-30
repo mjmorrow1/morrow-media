@@ -1025,7 +1025,7 @@ const AGR_JS = `
   document.getElementById('agr-field-save').addEventListener('click', function(){
     fetch('/admin/agreements/documents/' + editor.getAttribute('data-template-id') + '/fields', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ fields: fields, require_approval: !!(document.getElementById('agr-require-approval') && document.getElementById('agr-require-approval').checked) })
-    }).then(function(r){ return r.json(); }).then(function(j){ if (status) status.textContent = j.ok ? 'Fields saved.' : 'Fields could not be saved.'; });
+    }).then(function(r){ return r.json(); }).then(function(j){ if (status) status.textContent = j.ok ? 'Looks good. Fields saved.' : 'Fields could not be saved.'; });
   });
   import('/agreement-assets/pdf.min.mjs').then(function(pdfjsLib){
     pdfjsLib.GlobalWorkerOptions.workerSrc = '/agreement-assets/pdf.worker.min.mjs';
@@ -1065,7 +1065,34 @@ const AGR_JS = `
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pages: shots })
       });
     });
-  }).then(renderBoxes).catch(function(){ if (status) status.textContent = 'The PDF pages could not be displayed.'; });
+  }).then(function(){
+    if (fields.length) { renderBoxes(); return; }
+    return import('/agreement-assets/pdf.min.mjs').then(function(pdfjsLib){
+      pdfjsLib.GlobalWorkerOptions.workerSrc = '/agreement-assets/pdf.worker.min.mjs';
+      return pdfjsLib.getDocument(editor.getAttribute('data-pdf')).promise;
+    }).then(function(pdf){
+      var lines = [];
+      var chain = Promise.resolve();
+      for (var n = 1; n <= pdf.numPages; n++) (function(pageNo){
+        chain = chain.then(function(){
+          return pdf.getPage(pageNo).then(function(pdfPage){
+            return pdfPage.getTextContent().then(function(content){
+              var viewport = pdfPage.getViewport({ scale: 1 });
+              (content.items || []).forEach(function(item){
+                if (!item.str) return;
+                lines.push({ page: pageNo, text: item.str, x: item.transform[4], y: item.transform[5], w: item.width || 40, h: item.height || 12, pageWidth: viewport.width, pageHeight: viewport.height });
+              });
+            });
+          });
+        });
+      })(n);
+      return chain.then(function(){
+        return fetch('/admin/agreements/documents/' + editor.getAttribute('data-template-id') + '/detect', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines: lines })
+        }).then(function(r){ return r.json(); }).then(function(j){ if (j && j.fields) fields = j.fields; });
+      });
+    }).then(renderBoxes);
+  }).catch(function(){ if (status) status.textContent = 'The PDF pages could not be displayed.'; });
 })();
 
 `;

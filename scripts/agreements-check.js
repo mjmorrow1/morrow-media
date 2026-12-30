@@ -419,6 +419,44 @@ function assertBase64Pdf(content, label) {
   const uploadMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed') && String(msg.to || '').includes('morgan@example.com'));
   if (uploadMail) assertBindingPdf(uploadMail, 'uploaded template email');
 
+  const vendorFixture = await PDFDocument.create();
+  const vendorFont = await vendorFixture.embedFont(StandardFonts.Helvetica);
+  const v1 = vendorFixture.addPage([612, 792]);
+  v1.drawText('and Riley Chen ("Creator"), who publishes content under the brand Chen Studio (@chenstudio).', { x: 48, y: 720, size: 10, font: vendorFont });
+  v1.drawText('Creator initials: __________', { x: 48, y: 48, size: 11, font: vendorFont });
+  v1.drawText('SouthBridge initials: Matt __________ Adam __________', { x: 220, y: 48, size: 11, font: vendorFont });
+  const v2 = vendorFixture.addPage([612, 792]);
+  v2.drawText('Creator initials: __________', { x: 48, y: 48, size: 11, font: vendorFont });
+  v2.drawText('SouthBridge initials: Matt __________ Adam __________', { x: 220, y: 48, size: 11, font: vendorFont });
+  v2.drawText('By: __________ Date: __________', { x: 48, y: 280, size: 11, font: vendorFont });
+  v2.drawText('Name: Matthew Morrow, Member', { x: 48, y: 262, size: 11, font: vendorFont });
+  v2.drawText('By: __________ Date: __________', { x: 48, y: 220, size: 11, font: vendorFont });
+  v2.drawText('Name: Adam Vanderloop, Member', { x: 48, y: 202, size: 11, font: vendorFont });
+  v2.drawText('CREATOR', { x: 48, y: 170, size: 11, font: vendorFont });
+  v2.drawText('Signature: __________ Date: __________', { x: 48, y: 150, size: 11, font: vendorFont });
+  v2.drawText('Name: Riley Chen', { x: 48, y: 132, size: 11, font: vendorFont });
+  v2.drawText('Company / Social Media Brand: Chen Studio (@chenstudio)', { x: 48, y: 114, size: 11, font: vendorFont });
+  v2.drawText('Email: riley@example.com', { x: 48, y: 96, size: 11, font: vendorFont });
+  const vendorForm = new FormData();
+  vendorForm.set('name', 'Synthetic Vendor');
+  vendorForm.set('kind', 'vendor');
+  vendorForm.set('pdf', new Blob([await vendorFixture.save()], { type: 'application/pdf' }), 'synthetic-vendor.pdf');
+  const vendorUpload = await fetch(base + '/admin/agreements/documents', { method: 'POST', headers: { origin: base, cookie }, body: vendorForm, redirect: 'manual' });
+  assert(vendorUpload.status === 303, 'vendor template upload failed: ' + vendorUpload.status);
+  const vendorTemplateId = (String(vendorUpload.headers.get('location') || '').match(/documents\/(\d+)/) || [])[1];
+  const autoFields = db.prepare('SELECT * FROM agreement_template_fields WHERE template_id = ?').all(Number(vendorTemplateId));
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'customer'), 'auto fields missing the creator signature');
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'matt'), 'auto fields missing the Matt signature');
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'adam'), 'auto fields missing the Adam signature');
+  assert(autoFields.filter((f) => f.field_type === 'initials' && f.role === 'customer').length >= 2, 'auto fields missing creator initials on each page');
+  assert(autoFields.some((f) => f.field_type === 'date' && f.role === 'customer'), 'auto fields missing the creator date');
+  assert(autoFields.some((f) => f.merge_var === 'customer_name' && f.cover_text === 1), 'auto fields missing the covered customer name');
+  assert(autoFields.some((f) => f.merge_var === 'business_name' && f.cover_text === 1), 'auto fields missing the covered brand');
+  assert(autoFields.some((f) => f.merge_var === 'social_handle' && f.cover_text === 1), 'auto fields missing the covered handle');
+  assert(autoFields.some((f) => f.merge_var === 'email' && f.cover_text === 1), 'auto fields missing the covered email');
+  const vendorEditor = await (await fetch(base + '/admin/agreements/documents/' + vendorTemplateId, { headers: { cookie } })).text();
+  assert(vendorEditor.includes('Looks good') && vendorEditor.includes('Fields were placed from the document'), 'editor did not show the auto-placed preview');
+
   await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: base, cookie },
