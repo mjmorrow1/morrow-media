@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS agreement_deals (
   consent_text TEXT,
   consent_at TEXT,
   signature_png TEXT,
+  initials_json TEXT,
+  initials_png TEXT,
   pdf_key TEXT,
   stripe_customer_id TEXT,
   stripe_checkout_session_id TEXT,
@@ -84,6 +86,8 @@ CREATE TABLE IF NOT EXISTS agreement_countersigns (
   consent_text TEXT,
   consent_at TEXT,
   signature_png TEXT,
+  initials_json TEXT,
+  initials_png TEXT,
   created_at TEXT,
   UNIQUE(deal_id, role)
 );

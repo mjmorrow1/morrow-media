@@ -27,6 +27,18 @@ function d1(db) {
 }
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
+const TEST_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+function signBody(name, spots, initials) {
+  return new URLSearchParams({
+    consent: '1',
+    signer_name: name,
+    spots,
+    initials,
+    adopted: '1',
+    signature: TEST_PNG,
+    initials_image: TEST_PNG,
+  }).toString();
+}
 
 async function signStripe(secret, payload) {
   const t = Math.floor(Date.now() / 1000);
@@ -127,6 +139,7 @@ async function signStripe(secret, payload) {
   assert(!pageHtml.includes('DRAFT'), 'signing page still shows the draft placeholder');
   assert(pageHtml.includes('Jordan Lee'), 'signing page missing customer name');
   assert(pageHtml.includes('ESIGN'), 'signing page missing ESIGN consent');
+  assert(pageHtml.includes('aria-label="Sign here, client"') && pageHtml.includes('aria-label="Initial here, page 1"') && pageHtml.includes('Adopt your signature') && pageHtml.includes('0 of 2 required'), 'plan signing page missing the adopt step or client sign and initial tags');
 
   const noConsent = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
@@ -139,7 +152,7 @@ async function signStripe(secret, payload) {
   const signed = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, 'user-agent': 'AgreementsCheck/1.0' },
-    body: 'consent=1&signer_name=Jordan+Lee',
+    body: signBody('Jordan Lee', 'init1,sign', 'JL'),
     redirect: 'manual',
   });
   assert(signed.status === 303, 'sign failed: ' + signed.status);
@@ -255,7 +268,7 @@ async function signStripe(secret, payload) {
   const signed2 = await fetch(base2 + '/agreement/' + token2 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2 },
-    body: 'consent=1&signer_name=Riley+Chen',
+    body: signBody('Riley Chen', 'init1,sign', 'RC'),
     redirect: 'manual',
   });
   assert(signed2.status === 303, 'no-stripe sign failed');
@@ -418,7 +431,7 @@ async function signStripe(secret, payload) {
   const signed3 = await fetch(base3 + '/agreement/' + token3[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: 'consent=1&signer_name=Casey+Ng',
+    body: signBody('Casey Ng', 'init1,sign', 'CN'),
     redirect: 'manual',
   });
   assert(signed3.status === 303, 'rep customer sign failed');
@@ -561,8 +574,10 @@ async function signStripe(secret, payload) {
   const vendorMail = emails3.find((msg) => String(msg.to || '').includes('urbanfloridafishing@gmail.com') && String(msg.subject || '').includes('Vendor Creator Agreement'));
   const vendorToken = String(vendorMail && vendorMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
   assert(vendorToken, 'vendor signing email missing token');
-  const mattMail = emails3.find((msg) => String(msg.to || '').includes('matt@sbridgemedia.com') && String(msg.subject || '').includes('countersign'));
-  const adamMail = emails3.find((msg) => String(msg.to || '').includes('adam@sbridgemedia.com') && String(msg.subject || '').includes('countersign'));
+  const vendorSubject = 'Please Sign a SouthBridge Media Vendor Creator Agreement';
+  assert(vendorMail && vendorMail.subject === vendorSubject, 'creator signing email subject was not the requested vendor subject');
+  const mattMail = emails3.find((msg) => String(msg.to || '').includes('matt@sbridgemedia.com') && String(msg.subject || '') === vendorSubject);
+  const adamMail = emails3.find((msg) => String(msg.to || '').includes('adam@sbridgemedia.com') && String(msg.subject || '') === vendorSubject);
   assert(mattMail && adamMail, 'vendor send did not email both countersign links');
   const mattToken = String(mattMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
   const adamToken = String(adamMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
@@ -577,23 +592,41 @@ async function signStripe(secret, payload) {
   assert(vendorPage.includes('thirty percent (30%)') && vendorPage.includes('Pinellas County, Florida') && vendorPage.includes('Matthew Morrow, Member') && vendorPage.includes('Adam Vanderloop, Member'), 'vendor agreement wording changed');
   assert(vendorPage.includes('Company / Social Media Brand: Urban Florida Fishing (@urbanfloridafishing)') && vendorPage.includes('Phone: 561-757-9954'), 'vendor signature block missing creator details');
   assert(vendorPage.includes('Creator initials:'), 'vendor agreement missing the initials lines');
+  assert(vendorPage.indexOf('Page 1 of 3') < vendorPage.indexOf('directly, Creator shall pay'), 'page 1 initials were not placed at the first page break');
+  assert(vendorPage.indexOf('Page 2 of 3') < vendorPage.indexOf('indemnify the other'), 'page 2 initials were not placed at the second page break');
+  assert(vendorPage.includes('aria-label="Initial here, page 1"') && vendorPage.includes('aria-label="Sign here, creator"'), 'creator signing page missing yellow initial or sign tags');
+  assert(vendorPage.includes('SouthBridge initials:') && vendorPage.includes('aria-label="Initial here, page 1, Matthew Morrow, waiting"'), 'creator signing page missing SouthBridge initials spots');
+  assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('0 of 4 required') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step, required counter, or disabled Sign button');
+  const mattPage = await (await fetch(base3 + '/agreement/' + mattToken[1])).text();
+  assert(mattPage.includes('aria-label="Sign here, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, waiting"'), 'Matt countersign page did not show his sign and initial tags and grey creator initials');
+  assert(!mattPage.includes('aria-label="Sign here, creator"'), 'Matt countersign page showed the creator sign tag as his action');
   assert(!vendorPage.includes('Continue to payment'), 'unsigned vendor page offered payment');
-  const vendorSigned = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
+  const vendorMissingSpots = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
     body: 'consent=1&signer_name=Will+Worthington',
     redirect: 'manual',
   });
+  assert(vendorMissingSpots.status === 400, 'vendor sign was accepted before the initial and sign tags were completed');
+  const vendorSigned = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
+    body: signBody('Will Worthington', 'init1,init2,init3,sign', 'WW'),
+    redirect: 'manual',
+  });
   assert(vendorSigned.status === 303 && String(vendorSigned.headers.get('location') || '') === '/agreement/' + vendorToken[1], 'vendor sign did not skip the payment step: ' + vendorSigned.headers.get('location'));
-  const vendorPartial = db3.prepare('SELECT status, rendered_sha256, signed_at, pdf_key FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
+  const vendorPartial = db3.prepare('SELECT status, rendered_sha256, signed_at, pdf_key, initials_json FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
   assert(vendorPartial && vendorPartial.signed_at && vendorPartial.status !== 'signed' && !vendorPartial.rendered_sha256 && !vendorPartial.pdf_key, 'creator signature locked the vendor agreement before countersignatures');
+  assert(vendorPartial.initials_json && vendorPartial.initials_json.includes('"WW"') && vendorPartial.initials_json.includes('"at"'), 'creator initials were not stored with the signature');
   const partialPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
   assert(partialPage.includes('fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed'), 'partial vendor page missing the countersign note');
   assert(partialPage.includes('By: Will Worthington') || partialPage.includes('Signature: Will Worthington'), 'creator signature was not filled into the agreement');
+  assert(partialPage.includes('Creator initials: WW'), 'creator initials were not rendered back into the agreement');
+  assert(partialPage.includes('data:image/png;base64,'), 'creator signature or initials image was not rendered back into the agreement');
   const adamSigned = await fetch(base3 + '/agreement/' + adamToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: 'consent=1&signer_name=Adam+Vanderloop',
+    body: signBody('Adam Vanderloop', 'ainit1,ainit2,ainit3,sign', 'AV'),
     redirect: 'manual',
   });
   assert(adamSigned.status === 303, 'Adam countersign failed');
@@ -602,7 +635,7 @@ async function signStripe(secret, payload) {
   const mattSigned = await fetch(base3 + '/agreement/' + mattToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: 'consent=1&signer_name=Matthew+Morrow',
+    body: signBody('Matthew Morrow', 'minit1,minit2,minit3,sign', 'MM'),
     redirect: 'manual',
   });
   assert(mattSigned.status === 303, 'Matt countersign failed');
@@ -612,6 +645,10 @@ async function signStripe(secret, payload) {
   const vendorAfter = db3.prepare('SELECT status, rendered_html, rendered_sha256, paid_at, pdf_key FROM agreement_deals WHERE id = ?').get(vendorDeal.id);
   assert(vendorAfter && vendorAfter.status === 'signed' && vendorAfter.rendered_sha256 && vendorAfter.pdf_key && !vendorAfter.paid_at, 'vendor agreement was not signed and locked after all three signatures');
   assert(vendorAfter.rendered_html.includes('By: Matthew Morrow') && vendorAfter.rendered_html.includes('By: Adam Vanderloop') && vendorAfter.rendered_html.includes('Signature: Will Worthington'), 'final vendor agreement missing the three signatures');
+  assert(vendorAfter.rendered_html.includes('Creator initials: WW') && vendorAfter.rendered_html.includes('SouthBridge initials: Matt MM Adam AV') && vendorAfter.rendered_html.indexOf('Page 1 of 3') < vendorAfter.rendered_html.indexOf('directly, Creator shall pay'), 'final vendor agreement missing initials at the page breaks');
+  const vendorPdf = db3.prepare('SELECT body FROM agreement_files WHERE key = ?').get(vendorAfter.pdf_key);
+  const vendorPdfText = Buffer.from(vendorPdf && vendorPdf.body || []).toString('latin1');
+  assert(vendorPdfText.includes('%PDF') && vendorPdfText.includes('/Subtype /Image'), 'final vendor PDF missing embedded signature or initials images');
   const vendorComm = db3.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').get(vendorDeal.id);
   assert(!vendorComm, 'vendor agreement created a plan commission');
   const vendorSignedList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
@@ -706,7 +743,7 @@ async function signStripe(secret, payload) {
   const signed4 = await fetch(base4 + '/agreement/' + token4 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4 },
-    body: 'consent=1&signer_name=Avery+Cole',
+    body: signBody('Avery Cole', 'init1,sign', 'AC'),
     redirect: 'manual',
   });
   assert(signed4.status === 303, 'sign after copied link failed');

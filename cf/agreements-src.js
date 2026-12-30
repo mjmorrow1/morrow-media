@@ -126,7 +126,13 @@ This Vendor Creator Agreement (this "Agreement") is entered into as of the date 
 
 3. COMMISSION AND PAYMENTS
 3.1 Commission. SouthBridge shall receive thirty percent (30%) of the Gross Compensation from every SouthBridge Deal, whenever paid. After this Agreement ends, SouthBridge shall also receive its commission on any Brand Deal with a SouthBridge Brand entered into within six (6) months, and any renewal of a SouthBridge Deal entered into within twelve (12) months, after the Term ends.
-3.2 Payments. Unless the Parties agree otherwise in writing, each brand shall pay all compensation under a SouthBridge Deal to SouthBridge, which shall hold Creator's share in an account separate from its operating funds and pay it to Creator, less SouthBridge's commission and any approved expenses, within thirty (30) days after the payment clears, with a statement. Bank and transfer fees for sending funds to Creator are deducted from Creator's share at cost. If a brand pays Creator directly, Creator shall pay SouthBridge's commission within ten (10) business days after receiving the payment.
+3.2 Payments. Unless the Parties agree otherwise in writing, each brand shall pay all compensation under a SouthBridge Deal to SouthBridge, which shall hold Creator's share in an account separate from its operating funds and pay it to Creator, less SouthBridge's commission and any approved expenses, within thirty (30) days after the payment clears, with a statement. Bank and transfer fees for sending funds to Creator are deducted from Creator's share at cost. If a brand pays Creator
+
+Page 1 of 3
+Creator initials: {{initial_1}}
+SouthBridge initials: Matt {{matt_initial_1}} Adam {{adam_initial_1}}
+
+directly, Creator shall pay SouthBridge's commission within ten (10) business days after receiving the payment.
 3.3 Expenses and Taxes. Third-party costs for a specific deal, such as production, travel, or shipping, may be deducted from its proceeds only with Creator's advance written approval. Each Party is responsible for its own taxes, and Creator shall provide a completed IRS Form W-9 or W-8, as applicable.
 
 4. TERM
@@ -144,7 +150,13 @@ This Vendor Creator Agreement (this "Agreement") is entered into as of the date 
 6.3 Relationship; No Legal Advice. The Parties are independent contractors. SouthBridge does not provide legal or tax advice. Creator acknowledges that a SouthBridge member is a Florida attorney acting only in a business capacity, not as Creator's attorney; that no attorney-client relationship exists; and that Creator has been advised to obtain its own legal and tax advice.
 
 7. LIABILITY AND GENERAL TERMS
-7.1 Liability. Except for amounts owed under Section 3, (a) neither Party is liable for indirect or consequential damages or lost profits, and (b) SouthBridge's total liability shall not exceed the commissions it received from Creator in the prior twelve (12) months. Each Party shall defend and indemnify the other against third-party claims arising from its breach and, in Creator's case, from Creator's content, conduct, or performance of any Brand Deal, including reasonable attorneys' fees.
+7.1 Liability. Except for amounts owed under Section 3, (a) neither Party is liable for indirect or consequential damages or lost profits, and (b) SouthBridge's total liability shall not exceed the commissions it received from Creator in the prior twelve (12) months. Each Party shall defend and
+
+Page 2 of 3
+Creator initials: {{initial_2}}
+SouthBridge initials: Matt {{matt_initial_2}} Adam {{adam_initial_2}}
+
+indemnify the other against third-party claims arising from its breach and, in Creator's case, from Creator's content, conduct, or performance of any Brand Deal, including reasonable attorneys' fees.
 7.2 General. Florida law governs this Agreement, and any action shall be brought in the state courts in Pinellas County, Florida, where the prevailing Party may recover its reasonable attorneys' fees. Notices may be given by email, text, or messaging app to the contact details below. Only SouthBridge may assign this Agreement, and only to a successor to its business. The English version controls. This is the entire agreement on its subject, may be amended only in a signed writing, and is enforced to the maximum extent permitted. Sections 3, 5.2, 5.3, 6, and 7 survive the end of the Term. It may be signed electronically and in counterparts.
 
 Signed as of the Effective Date.
@@ -162,9 +174,9 @@ Company / Social Media Brand: {{brand}} ({{handle}})
 Email: {{email}}
 Phone: {{phone}}
 
-Page 1 of 3    Creator initials: ______
-Page 2 of 3    Creator initials: ______
-Page 3 of 3    Creator initials: ______
+Page 3 of 3
+Creator initials: {{initial_3}}
+SouthBridge initials: Matt {{matt_initial_3}} Adam {{adam_initial_3}}
 `;
 
 const AGR_CSS = `
@@ -176,6 +188,7 @@ const AGR_CSS = `
 .agr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
 .agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font:500 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .agr-actions a.sec,.agr-btn.sec{background:#fff;color:var(--ink)}
+.agr-btn:disabled{opacity:.45;cursor:not-allowed}
 .agr-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;max-width:720px}
 .agr-form .wide{grid-column:1/-1}
 .agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
@@ -187,9 +200,24 @@ const AGR_CSS = `
 .agr-tl li{padding:10px 0;border-top:1px solid var(--line)}
 .agr-tl time{display:block;color:var(--muted);font-size:13px}
 .agr-doc{white-space:pre-wrap;background:#fff;border:1px solid var(--line);padding:18px;margin:0 0 18px}
+.agr-guide{position:sticky;top:0;z-index:3;background:#fff;border:1px solid var(--line);padding:12px;margin:0 0 16px}
+.agr-guide .agr-form{max-width:none}
+.agr-guide-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.agr-tag{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:2px 4px;padding:6px 10px;border:1px solid #0d0d0c;background:#ffe566;color:#0d0d0c;font:600 14px/1.2 var(--sans);cursor:pointer;vertical-align:middle}
+.agr-tag.done{background:#fff;font:600 22px/1.1 "Segoe Script","Snell Roundhand","Brush Script MT",cursive}
+.agr-tag.wait{background:#eceae4;color:#5c5852;border-color:#b3aea5;cursor:default}
+.agr-tag img,.agr-ink{max-height:42px;max-width:180px;display:inline-block;vertical-align:middle}
+.agr-adopt{border:1px solid var(--line);padding:12px;margin:0 0 16px;background:#fff}
+.agr-adopt h2{font:500 20px/1.25 var(--sans);margin:0 0 10px}
+.agr-preview{min-height:64px;border:1px solid var(--line);padding:8px 12px;margin:0 0 10px;font:600 32px/1.2 "Segoe Script","Snell Roundhand","Brush Script MT",cursive}
+.agr-preview img{max-height:56px;max-width:100%}
+.agr-init-pad{height:120px}
+.agr-focus .agr-tag:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
+@media (max-width:720px){.agr-guide{position:sticky;top:0}.agr-tag{width:100%;margin:8px 0}}
 .agr-sign{max-width:760px;margin:0 auto;padding:28px var(--gut) 64px}
 .agr-sign h1{margin-bottom:12px}
 .agr-pad{width:100%;height:160px;border:1px solid var(--stone);background:#fff;touch-action:none;display:block}
+.agr-pad[hidden],.agr-draw-actions[hidden]{display:none}
 .agr-check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0}
 .agr-check input{width:auto;margin-top:4px}
 .agr-check span{text-transform:none;letter-spacing:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
@@ -249,23 +277,166 @@ const AGR_CSS = `
 
 const AGR_JS = `
 (function(){
-  var pad = document.getElementById('agr-pad');
-  if (!pad) return;
-  var ctx = pad.getContext('2d');
-  var drawing = false;
-  function pos(e){
-    var r = pad.getBoundingClientRect();
-    var src = e.touches && e.touches[0] ? e.touches[0] : e;
-    return { x: (src.clientX - r.left) * (pad.width / r.width), y: (src.clientY - r.top) * (pad.height / r.height) };
+  var form = document.getElementById('agr-sign-form');
+  if (!form) return;
+  var nameInput = document.getElementById('agr-signer-name');
+  var initialsInput = document.getElementById('agr-initials-input');
+  var consent = form.querySelector('input[name="consent"]');
+  var spotsField = document.getElementById('agr-spots');
+  var initialsField = document.getElementById('agr-initials');
+  var signatureField = document.getElementById('agr-signature');
+  var initialsImageField = document.getElementById('agr-initials-image');
+  var adoptedField = document.getElementById('agr-adopted');
+  var finish = document.getElementById('agr-finish');
+  var nextBtn = document.getElementById('agr-next');
+  var adoptBtn = document.getElementById('agr-adopt-btn');
+  var count = document.getElementById('agr-count');
+  var signPreview = document.getElementById('agr-sign-preview');
+  var initPreview = document.getElementById('agr-init-preview');
+  var signPad = document.getElementById('agr-pad');
+  var initPad = document.getElementById('agr-init-pad');
+  var tags = Array.prototype.slice.call(document.querySelectorAll('button.agr-tag[data-spot]'));
+  var done = {};
+  var adopted = false;
+  var drawnSign = '';
+  var drawnInit = '';
+  function initialsFromName(name){
+    return String(name || '').trim().split(/\\s+/).filter(Boolean).map(function(part){ return part.charAt(0).toUpperCase(); }).join('').slice(0, 6);
   }
-  function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
-  function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
-  function end(){ drawing = false; var hidden = document.getElementById('agr-signature'); if (hidden) hidden.value = pad.toDataURL('image/png'); }
-  ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
-  pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
-  var clear = document.getElementById('agr-clear');
-  if (clear) clear.addEventListener('click', function(){ ctx.clearRect(0,0,pad.width,pad.height); var hidden = document.getElementById('agr-signature'); if (hidden) hidden.value = ''; });
+  function currentInitials(){
+    var typed = initialsInput ? String(initialsInput.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '') : '';
+    return typed || initialsFromName(nameInput ? nameInput.value : '');
+  }
+  function scriptPng(text, width, height, size){
+    var canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = '#0d0d0c';
+    ctx.font = '600 ' + size + 'px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(text || ''), 16, height / 2);
+    return canvas.toDataURL('image/png');
+  }
+  function bindPad(pad, onDone){
+    if (!pad) return;
+    var ctx = pad.getContext('2d');
+    var drawing = false;
+    function pos(e){
+      var r = pad.getBoundingClientRect();
+      var src = e.touches && e.touches[0] ? e.touches[0] : e;
+      return { x: (src.clientX - r.left) * (pad.width / r.width), y: (src.clientY - r.top) * (pad.height / r.height) };
+    }
+    function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
+    function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
+    function end(){ if (!drawing) return; drawing = false; onDone(pad.toDataURL('image/png')); }
+    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
+  }
+  function showPreview(box, png, text){
+    if (!box) return;
+    box.textContent = '';
+    if (png) {
+      var img = document.createElement('img');
+      img.src = png;
+      img.alt = text;
+      box.appendChild(img);
+    } else {
+      box.textContent = text || '';
+    }
+  }
+  function refreshPreview(){
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    showPreview(signPreview, drawnSign, name);
+    showPreview(initPreview, drawnInit, currentInitials());
+  }
+  function refresh(){
+    var required = tags.length;
+    var complete = tags.filter(function(tag){ return done[tag.getAttribute('data-spot')]; }).length;
+    if (count) count.textContent = complete + ' of ' + required + ' required';
+    if (spotsField) spotsField.value = Object.keys(done).join(',');
+    if (initialsField) initialsField.value = currentInitials();
+    var ready = adopted && complete === required && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2 && currentInitials().length >= 2;
+    if (finish) finish.disabled = !ready;
+    refreshPreview();
+  }
+  function apply(tag){
+    if (!adopted) { if (adoptBtn) adoptBtn.focus(); return; }
+    var spot = tag.getAttribute('data-spot');
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    var png = spot.indexOf('init') >= 0 ? (initialsImageField && initialsImageField.value) : (signatureField && signatureField.value);
+    tag.textContent = '';
+    if (png) {
+      var img = document.createElement('img');
+      img.src = png;
+      img.alt = spot.indexOf('init') >= 0 ? currentInitials() : name;
+      tag.appendChild(img);
+    } else {
+      tag.textContent = spot.indexOf('init') >= 0 ? currentInitials() : name;
+    }
+    tag.classList.add('done');
+    tag.disabled = true;
+    tag.setAttribute('aria-label', (spot.indexOf('init') >= 0 ? 'Initialed, ' : 'Signed, ') + (spot.indexOf('init') >= 0 ? currentInitials() : name));
+    done[spot] = true;
+    refresh();
+  }
+  function nextOpen(){
+    for (var i = 0; i < tags.length; i++) {
+      if (!done[tags[i].getAttribute('data-spot')]) return tags[i];
+    }
+    return null;
+  }
+  function adopt(){
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    var initials = currentInitials();
+    if (name.length < 2) { if (nameInput) nameInput.focus(); return; }
+    if (initials.length < 2) { if (initialsInput) initialsInput.focus(); return; }
+    var signPng = drawnSign || scriptPng(name, 640, 160, 48);
+    var initPng = drawnInit || scriptPng(initials, 320, 120, 48);
+    if (signatureField) signatureField.value = signPng;
+    if (initialsImageField) initialsImageField.value = initPng;
+    if (initialsField) initialsField.value = initials;
+    if (adoptedField) adoptedField.value = '1';
+    adopted = true;
+    refresh();
+    var first = nextOpen();
+    if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus(); }
+  }
+  bindPad(signPad, function(png){ drawnSign = png; refreshPreview(); });
+  bindPad(initPad, function(png){ drawnInit = png; refreshPreview(); });
+  var drawSign = document.getElementById('agr-draw-sign');
+  var drawInit = document.getElementById('agr-draw-init');
+  if (drawSign && signPad) drawSign.addEventListener('click', function(){ signPad.hidden = false; var wrap = document.getElementById('agr-clear-wrap'); if (wrap) wrap.hidden = false; signPad.focus(); });
+  if (drawInit && initPad) drawInit.addEventListener('click', function(){ initPad.hidden = false; var wrap = document.getElementById('agr-clear-init-wrap'); if (wrap) wrap.hidden = false; initPad.focus(); });
+  var clearSign = document.getElementById('agr-clear');
+  var clearInit = document.getElementById('agr-clear-init');
+  if (clearSign && signPad) clearSign.addEventListener('click', function(){ signPad.getContext('2d').clearRect(0, 0, signPad.width, signPad.height); drawnSign = ''; refreshPreview(); });
+  if (clearInit && initPad) clearInit.addEventListener('click', function(){ initPad.getContext('2d').clearRect(0, 0, initPad.width, initPad.height); drawnInit = ''; refreshPreview(); });
+  tags.forEach(function(tag){ tag.addEventListener('click', function(){ apply(tag); }); });
+  if (adoptBtn) adoptBtn.addEventListener('click', adopt);
+  if (nextBtn) nextBtn.addEventListener('click', function(){
+    if (!adopted) { if (adoptBtn) adoptBtn.focus(); return; }
+    var tag = nextOpen();
+    if (!tag) { if (finish && !finish.disabled) finish.focus(); return; }
+    tag.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tag.focus();
+  });
+  if (nameInput) nameInput.addEventListener('input', function(){
+    if (initialsInput && !initialsInput.dataset.touched) initialsInput.value = initialsFromName(nameInput.value);
+    adopted = false;
+    if (adoptedField) adoptedField.value = '';
+    refresh();
+  });
+  if (initialsInput) initialsInput.addEventListener('input', function(){ initialsInput.dataset.touched = '1'; adopted = false; if (adoptedField) adoptedField.value = ''; refresh(); });
+  if (consent) consent.addEventListener('change', refresh);
+  form.addEventListener('submit', function(e){
+    refresh();
+    if (finish && finish.disabled) e.preventDefault();
+  });
+  refresh();
+  if (nameInput) nameInput.focus();
 })();
 
 (function(){
@@ -404,13 +575,13 @@ async function agrEnsure(env) {
   const sql = [
     `CREATE TABLE IF NOT EXISTS agreement_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT NOT NULL UNIQUE, title TEXT NOT NULL, body TEXT NOT NULL, updated_by TEXT, updated_at TEXT)`,
-    `CREATE TABLE IF NOT EXISTS agreement_deals (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE, contact_id INTEGER, customer_name TEXT NOT NULL, business_name TEXT NOT NULL, customer_email TEXT NOT NULL, plan_key TEXT NOT NULL, setup_cents INTEGER NOT NULL, monthly_cents INTEGER NOT NULL, commission_cents INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'sent', rep_email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, rendered_html TEXT, rendered_sha256 TEXT, signer_name TEXT, signer_email TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, pdf_key TEXT, stripe_customer_id TEXT, stripe_checkout_session_id TEXT, stripe_subscription_id TEXT, stripe_invoice_id TEXT, void_reason TEXT, voided_at TEXT, voided_by TEXT, sent_at TEXT, viewed_at TEXT, paid_at TEXT, created_at TEXT, updated_at TEXT)`,
+    `CREATE TABLE IF NOT EXISTS agreement_deals (id INTEGER PRIMARY KEY AUTOINCREMENT, public_id TEXT NOT NULL UNIQUE, contact_id INTEGER, customer_name TEXT NOT NULL, business_name TEXT NOT NULL, customer_email TEXT NOT NULL, plan_key TEXT NOT NULL, setup_cents INTEGER NOT NULL, monthly_cents INTEGER NOT NULL, commission_cents INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'sent', rep_email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, rendered_html TEXT, rendered_sha256 TEXT, signer_name TEXT, signer_email TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, initials_json TEXT, initials_png TEXT, pdf_key TEXT, stripe_customer_id TEXT, stripe_checkout_session_id TEXT, stripe_subscription_id TEXT, stripe_invoice_id TEXT, void_reason TEXT, voided_at TEXT, voided_by TEXT, sent_at TEXT, viewed_at TEXT, paid_at TEXT, created_at TEXT, updated_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_events (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, kind TEXT NOT NULL, detail TEXT, actor TEXT, at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS agreement_commissions (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL UNIQUE, rep_email TEXT NOT NULL, amount_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'owed', owed_at TEXT NOT NULL, paid_at TEXT, paid_note TEXT, paid_by TEXT, stripe_invoice_id TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_files (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body BLOB NOT NULL, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, bucket TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS agreement_stripe_events (id TEXT PRIMARY KEY, type TEXT, at TEXT)`,
-    `CREATE TABLE IF NOT EXISTS agreement_countersigns (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, sign_token_enc TEXT, signer_name TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, created_at TEXT, UNIQUE(deal_id, role))`,
+    `CREATE TABLE IF NOT EXISTS agreement_countersigns (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, sign_token_enc TEXT, signer_name TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, initials_json TEXT, initials_png TEXT, created_at TEXT, UNIQUE(deal_id, role))`,
   ];
   for (const s of sql) await env.DB.prepare(s).run();
   await env.DB.prepare(`INSERT OR IGNORE INTO agreement_settings (key, value, updated_at) VALUES ('full_commission_cents', '60000', ?), ('base_commission_cents', '30000', ?), ('sign_ttl_hours', '336', ?)`).bind(agrNow(), agrNow(), agrNow()).run();
@@ -440,9 +611,13 @@ async function agrEnsure(env) {
   const vendorTpl = await env.DB.prepare(`SELECT id, body, updated_by FROM agreement_templates WHERE slug = 'vendor-creator'`).first();
   if (!vendorTpl) {
     await env.DB.prepare(`INSERT INTO agreement_templates (slug, title, body, updated_by, updated_at) VALUES ('vendor-creator', ?, ?, 'system', ?)`).bind(AGR_VENDOR_TITLE, AGR_VENDOR_BODY, agrNow()).run();
-  } else if (String(vendorTpl.updated_by || '') === 'system' && !String(vendorTpl.body || '').includes('{{matt_by}}')) {
+  } else if (String(vendorTpl.updated_by || '') === 'system' && (!String(vendorTpl.body || '').includes('{{matt_by}}') || !String(vendorTpl.body || '').includes('{{matt_initial_1}}'))) {
     await env.DB.prepare(`UPDATE agreement_templates SET title = ?, body = ?, updated_at = ? WHERE slug = 'vendor-creator'`).bind(AGR_VENDOR_TITLE, AGR_VENDOR_BODY, agrNow()).run();
   }
+  try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN initials_json TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN initials_png TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_countersigns ADD COLUMN initials_json TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_countersigns ADD COLUMN initials_png TEXT').run(); } catch (_) {}
   const vendorDeals = (await env.DB.prepare(`SELECT * FROM agreement_deals WHERE plan_key = 'vendor' AND status != 'void'`).all()).results || [];
   for (const deal of vendorDeals) await agrEnsureCountersigns(env, deal);
 }
@@ -522,8 +697,139 @@ function agrFill(template, deal, plan) {
     adam_date: agrSignDate(deal._signs && deal._signs.adam && deal._signs.adam.signed_at),
     creator_by: deal.signed_at ? (deal.signer_name || '_________________________________') : '_________________________________',
     creator_date: agrSignDate(deal.signed_at),
+    initial_1: agrInitialValue(deal, '1'),
+    initial_2: agrInitialValue(deal, '2'),
+    initial_3: agrInitialValue(deal, '3'),
+    matt_initial_1: agrCounterInitial(deal, 'matt', '1'),
+    matt_initial_2: agrCounterInitial(deal, 'matt', '2'),
+    matt_initial_3: agrCounterInitial(deal, 'matt', '3'),
+    adam_initial_1: agrCounterInitial(deal, 'adam', '1'),
+    adam_initial_2: agrCounterInitial(deal, 'adam', '2'),
+    adam_initial_3: agrCounterInitial(deal, 'adam', '3'),
   };
-  return String(template || '').replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (_, k) => (map[k] != null ? String(map[k]) : ''));
+  let text = String(template || '').replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/g, (_, k) => (map[k] != null ? String(map[k]) : ''));
+  if (!agrIsVendor(deal) && !text.includes('Client signature:')) {
+    text += '\n\nClient initials: ' + agrInitialValue(deal, '1') + '\nClient signature: ' + (deal.signed_at ? (deal.signer_name || '_________________________________') : '_________________________________') + '\nDate: ' + agrSignDate(deal.signed_at);
+  }
+  return text;
+}
+function agrInitialsMap(source) {
+  try { return JSON.parse(source && source.initials_json || '{}') || {}; } catch (_) { return {}; }
+}
+function agrInitialValue(deal, page) {
+  const row = agrInitialsMap(deal)[page];
+  return row && row.value ? String(row.value) : '______';
+}
+function agrCounterInitial(deal, role, page) {
+  const row = deal && deal._signs && deal._signs[role];
+  if (!row || !row.signed_at) return '______';
+  const mark = agrInitialsMap(row)[page];
+  return mark && mark.value ? String(mark.value) : '______';
+}
+function agrInitialsFromName(name) {
+  return String(name || '').trim().split(/\s+/).filter(Boolean).map((part) => part.charAt(0).toUpperCase()).join('').slice(0, 6);
+}
+function agrRequiredSpots(role) {
+  if (role === 'creator') return ['init1', 'init2', 'init3', 'sign'];
+  if (role === 'matt') return ['minit1', 'minit2', 'minit3', 'sign'];
+  if (role === 'adam') return ['ainit1', 'ainit2', 'ainit3', 'sign'];
+  return ['init1', 'sign'];
+}
+function agrSignRole(deal, countersign) {
+  if (countersign && countersign.role === 'matt') return 'matt';
+  if (countersign && countersign.role === 'adam') return 'adam';
+  return agrIsVendor(deal) ? 'creator' : 'client';
+}
+function agrPngOk(value) {
+  const raw = String(value || '');
+  return raw.startsWith('data:image/png;base64,') && raw.length > 40 && raw.length <= 200000;
+}
+function agrInkImg(png, alt) {
+  if (!agrPngOk(png)) return '';
+  return `<img class="agr-ink" src="${png}" alt="${agrEsc(alt)}">`;
+}
+function agrDocHtml(text, role, deal, interactive) {
+  let html = agrEsc(text);
+  const marks = [
+    ['@@SIGN_MATT@@', 'matt', 'sign', 'Sign here', 'Sign here, Matthew Morrow'],
+    ['@@SIGN_ADAM@@', 'adam', 'sign', 'Sign here', 'Sign here, Adam Vanderloop'],
+    ['@@SIGN_CREATOR@@', 'creator', 'sign', 'Sign here', 'Sign here, creator'],
+    ['@@SIGN_CLIENT@@', 'client', 'sign', 'Sign here', 'Sign here, client'],
+    ['@@INIT1@@', 'creator', 'init1', 'Initial here', 'Initial here, page 1'],
+    ['@@INIT2@@', 'creator', 'init2', 'Initial here', 'Initial here, page 2'],
+    ['@@INIT3@@', 'creator', 'init3', 'Initial here', 'Initial here, page 3'],
+    ['@@CINIT1@@', 'client', 'init1', 'Initial here', 'Initial here, page 1'],
+    ['@@MINIT1@@', 'matt', 'minit1', 'Initial here', 'Initial here, page 1, Matthew Morrow'],
+    ['@@MINIT2@@', 'matt', 'minit2', 'Initial here', 'Initial here, page 2, Matthew Morrow'],
+    ['@@MINIT3@@', 'matt', 'minit3', 'Initial here', 'Initial here, page 3, Matthew Morrow'],
+    ['@@AINIT1@@', 'adam', 'ainit1', 'Initial here', 'Initial here, page 1, Adam Vanderloop'],
+    ['@@AINIT2@@', 'adam', 'ainit2', 'Initial here', 'Initial here, page 2, Adam Vanderloop'],
+    ['@@AINIT3@@', 'adam', 'ainit3', 'Initial here', 'Initial here, page 3, Adam Vanderloop'],
+  ];
+  for (const [mark, owner, spot, label, aria] of marks) {
+    let replacement = agrEsc(label);
+    if (interactive && owner === role) {
+      replacement = `<button class="agr-tag" type="button" data-spot="${spot}" aria-label="${agrEsc(aria)}">${agrEsc(label)}</button>`;
+    } else if (interactive) {
+      replacement = `<span class="agr-tag wait" aria-label="${agrEsc(aria)}, waiting">${agrEsc(label)}</span>`;
+    }
+    html = html.split(agrEsc(mark)).join(replacement);
+  }
+  return agrInkHtml(html, deal);
+}
+function agrInkHtml(html, deal) {
+  if (!deal) return html;
+  const bits = [];
+  if (deal.signed_at && agrPngOk(deal.signature_png)) bits.push(['Signature: ' + agrEsc(deal.signer_name || ''), deal.signature_png, (deal.signer_name || 'Signer') + ' signature']);
+  if (deal.signed_at && agrPngOk(deal.signature_png)) bits.push(['Client signature: ' + agrEsc(deal.signer_name || ''), deal.signature_png, (deal.signer_name || 'Client') + ' signature']);
+  const signs = deal._signs || {};
+  if (signs.matt && signs.matt.signed_at && agrPngOk(signs.matt.signature_png)) bits.push(['By: ' + agrEsc(signs.matt.signer_name || ''), signs.matt.signature_png, 'Matthew Morrow signature']);
+  if (signs.adam && signs.adam.signed_at && agrPngOk(signs.adam.signature_png)) bits.push(['By: ' + agrEsc(signs.adam.signer_name || ''), signs.adam.signature_png, 'Adam Vanderloop signature']);
+  for (const [needle, png, alt] of bits) {
+    const img = agrInkImg(png, alt);
+    if (img && html.includes(needle)) html = html.replace(needle, needle + ' ' + img);
+  }
+  const creatorInk = agrInkImg(deal.initials_png, 'Initials');
+  if (creatorInk) {
+    html = html.replace(/Creator initials: ([A-Z]{1,6})/g, 'Creator initials: $1 ' + creatorInk);
+    html = html.replace(/Client initials: ([A-Z]{1,6})/g, 'Client initials: $1 ' + creatorInk);
+  }
+  const mattInk = signs.matt && agrInkImg(signs.matt.initials_png, 'Matthew Morrow initials');
+  const adamInk = signs.adam && agrInkImg(signs.adam.initials_png, 'Adam Vanderloop initials');
+  if (mattInk || adamInk) {
+    html = html.replace(/SouthBridge initials: Matt ([A-Z_]{1,6}) Adam ([A-Z_]{1,6})/g, (all, matt, adam) => {
+      return 'SouthBridge initials: Matt ' + matt + (mattInk && matt !== '______' ? ' ' + mattInk : '') + ' Adam ' + adam + (adamInk && adam !== '______' ? ' ' + adamInk : '');
+    });
+  }
+  return html;
+}
+function agrInteractiveText(deal, plan, tpl) {
+  let text = agrFill(tpl.body, deal, plan);
+  const blank = '_________________________________';
+  if (agrIsVendor(deal)) {
+    if (!(deal._signs && deal._signs.matt && deal._signs.matt.signed_at)) {
+      text = text.replace('By: ' + blank, 'By: @@SIGN_MATT@@');
+      text = text.replace('Matt ______', 'Matt @@MINIT1@@');
+      text = text.replace('Matt ______', 'Matt @@MINIT2@@');
+      text = text.replace('Matt ______', 'Matt @@MINIT3@@');
+    }
+    if (!(deal._signs && deal._signs.adam && deal._signs.adam.signed_at)) {
+      text = text.replace('By: ' + blank, 'By: @@SIGN_ADAM@@');
+      text = text.replace('Adam ______', 'Adam @@AINIT1@@');
+      text = text.replace('Adam ______', 'Adam @@AINIT2@@');
+      text = text.replace('Adam ______', 'Adam @@AINIT3@@');
+    }
+    if (!deal.signed_at) {
+      text = text.replace('Signature: ' + blank, 'Signature: @@SIGN_CREATOR@@');
+      text = text.replace('Creator initials: ______', 'Creator initials: @@INIT1@@');
+      text = text.replace('Creator initials: ______', 'Creator initials: @@INIT2@@');
+      text = text.replace('Creator initials: ______', 'Creator initials: @@INIT3@@');
+    }
+  } else if (!deal.signed_at) {
+    text = text.replace('Client initials: ______', 'Client initials: @@CINIT1@@');
+    text = text.replace('Client signature: ' + blank, 'Client signature: @@SIGN_CLIENT@@');
+  }
+  return text;
 }
 
 async function agrTemplate(env, deal) {
@@ -586,7 +892,107 @@ function agrWrap(text, width) {
   }
   return lines;
 }
-function agrBuildPdf(deal, plan) {
+function agrPdfBytes(parts) {
+  const chunks = parts.map((part) => (typeof part === 'string' ? new TextEncoder().encode(part) : part));
+  let len = 0;
+  for (const chunk of chunks) len += chunk.length;
+  const out = new Uint8Array(len);
+  let off = 0;
+  for (const chunk of chunks) { out.set(chunk, off); off += chunk.length; }
+  return out;
+}
+async function agrInflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function agrPngRgb(dataUrl) {
+  try {
+    if (!agrPngOk(dataUrl)) return null;
+    const bytes = agrUnb64Bytes(String(dataUrl).slice('data:image/png;base64,'.length));
+    if (bytes.length < 24 || bytes[0] !== 137 || bytes[1] !== 80) return null;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let offset = 8;
+    let width = 0;
+    let height = 0;
+    let bitDepth = 0;
+    let colorType = 0;
+    const idat = [];
+    while (offset + 8 <= bytes.length) {
+      const len = view.getUint32(offset);
+      const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+      const start = offset + 8;
+      if (type === 'IHDR') {
+        width = view.getUint32(start);
+        height = view.getUint32(start + 4);
+        bitDepth = bytes[start + 8];
+        colorType = bytes[start + 9];
+        if (bytes[start + 12] !== 0) return null;
+      } else if (type === 'IDAT') {
+        idat.push(bytes.subarray(start, start + len));
+      } else if (type === 'IEND') break;
+      offset = start + len + 4;
+    }
+    if (!width || !height || bitDepth !== 8 || (colorType !== 2 && colorType !== 6) || !idat.length) return null;
+    const packed = agrPdfBytes(idat);
+    const raw = await agrInflate(packed);
+    const bpp = colorType === 6 ? 4 : 3;
+    const stride = width * bpp;
+    const rgb = new Uint8Array(width * height * 3);
+    let src = 0;
+    let prev = new Uint8Array(stride);
+    for (let y = 0; y < height; y++) {
+      const filter = raw[src++];
+      const row = raw.subarray(src, src + stride);
+      src += stride;
+      const out = new Uint8Array(stride);
+      for (let i = 0; i < stride; i++) {
+        const left = i >= bpp ? out[i - bpp] : 0;
+        const up = prev[i];
+        const upLeft = i >= bpp ? prev[i - bpp] : 0;
+        let val = row[i];
+        if (filter === 1) val = (val + left) & 255;
+        else if (filter === 2) val = (val + up) & 255;
+        else if (filter === 3) val = (val + Math.floor((left + up) / 2)) & 255;
+        else if (filter === 4) {
+          const p = left + up - upLeft;
+          const pa = Math.abs(p - left);
+          const pb = Math.abs(p - up);
+          const pc = Math.abs(p - upLeft);
+          val = (val + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 255;
+        }
+        out[i] = val;
+      }
+      for (let x = 0; x < width; x++) {
+        const si = x * bpp;
+        const di = (y * width + x) * 3;
+        const alpha = bpp === 4 ? out[si + 3] / 255 : 1;
+        rgb[di] = Math.round(out[si] * alpha + 255 * (1 - alpha));
+        rgb[di + 1] = Math.round(out[si + 1] * alpha + 255 * (1 - alpha));
+        rgb[di + 2] = Math.round(out[si + 2] * alpha + 255 * (1 - alpha));
+      }
+      prev = out;
+    }
+    return { width, height, rgb };
+  } catch (_) {
+    return null;
+  }
+}
+function agrPdfInkForLine(deal, line, byCount) {
+  const inks = [];
+  const signs = deal._signs || {};
+  if ((line.startsWith('Signature:') || line.startsWith('Client signature:')) && deal.signature_png) inks.push(deal.signature_png);
+  if (line.startsWith('By: ')) {
+    const who = byCount === 0 ? signs.matt : signs.adam;
+    if (who && who.signature_png) inks.push(who.signature_png);
+  }
+  if ((line.startsWith('Creator initials:') || line.startsWith('Client initials:')) && deal.initials_png && !line.includes('______')) inks.push(deal.initials_png);
+  if (line.startsWith('SouthBridge initials:')) {
+    if (signs.matt && signs.matt.initials_png && !/Matt ______/.test(line)) inks.push(signs.matt.initials_png);
+    if (signs.adam && signs.adam.initials_png && !/Adam ______/.test(line)) inks.push(signs.adam.initials_png);
+  }
+  return inks;
+}
+async function agrBuildPdf(deal, plan) {
   const agreementLines = agrWrap(deal.rendered_html || '', 88);
   const cert = [
     'Certificate of completion',
@@ -606,40 +1012,88 @@ function agrBuildPdf(deal, plan) {
     agrIsVendor(deal) ? 'Agreement: Vendor Creator Agreement' : 'Plan: ' + plan.name,
     agrIsVendor(deal) ? 'This Vendor Creator Agreement has no website plan payment.' : 'All sales are final. Commission is paid when the money is received.',
   ];
+  const decoded = {};
+  async function ink(png) {
+    if (!png || decoded[png]) return decoded[png] || null;
+    decoded[png] = await agrPngRgb(png);
+    return decoded[png];
+  }
   const pages = [];
-  const chunk = 46;
-  for (let i = 0; i < agreementLines.length; i += chunk) pages.push(agreementLines.slice(i, i + chunk));
-  pages.push(cert);
+  let current = { lines: [], images: [] };
+  let byCount = 0;
+  async function pushLine(line, marks) {
+    const images = [];
+    for (const png of marks || []) {
+      const img = await ink(png);
+      if (img) images.push(img);
+    }
+    const need = 16 + images.length * 42;
+    if (current.lines.length && current.used + need > 700) {
+      pages.push(current);
+      current = { lines: [], images: [], used: 0 };
+    }
+    current.used = (current.used || 0) + need;
+    current.lines.push({ text: line, images });
+  }
+  for (const line of agreementLines) {
+    const marks = agrPdfInkForLine(deal, line, byCount);
+    if (line.startsWith('By: ')) byCount += 1;
+    await pushLine(line, marks);
+  }
+  if (current.lines.length) pages.push(current);
+  pages.push({ lines: cert.map((text) => ({ text, images: [] })), images: [] });
   const objs = [];
   const add = (s) => { objs.push(s); return objs.length; };
   const fontId = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   const pageIds = [];
-  for (const lines of pages) {
+  for (const page of pages) {
     let y = 740;
-    let stream = 'BT /F1 11 Tf 50 ' + y + ' Td 14 TL\n';
-    for (const line of lines) {
-      stream += '(' + agrPdfEscape(line).slice(0, 110) + ') \'\n';
+    let stream = '';
+    const xobjects = [];
+    for (const line of page.lines) {
+      stream += 'BT /F1 11 Tf 50 ' + y + ' Td (' + agrPdfEscape(line.text).slice(0, 110) + ') Tj ET\n';
+      y -= 14;
+      for (const img of line.images) {
+        const imgId = add(agrPdfBytes([
+          '<< /Type /XObject /Subtype /Image /Width ' + img.width + ' /Height ' + img.height + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length ' + img.rgb.length + ' >>\nstream\n',
+          img.rgb,
+          '\nendstream',
+        ]));
+        const name = 'Im' + imgId;
+        xobjects.push('/' + name + ' ' + imgId + ' 0 R');
+        const drawW = Math.min(180, img.width);
+        const drawH = Math.max(18, Math.round(drawW * img.height / img.width));
+        y -= drawH;
+        stream += 'q ' + drawW + ' 0 0 ' + drawH + ' 50 ' + y + ' cm /' + name + ' Do Q\n';
+        y -= 8;
+      }
     }
-    stream += 'ET';
-    const contentId = add('<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
-    const pageId = add('<< /Type /Page /Parent PAGES /MediaBox [0 0 612 792] /Contents ' + contentId + ' 0 R /Resources << /Font << /F1 ' + fontId + ' 0 R >> >> >>');
+    const contentId = add('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream');
+    const xo = xobjects.length ? ' /XObject << ' + xobjects.join(' ') + ' >>' : '';
+    const pageId = add('<< /Type /Page /Parent PAGES /MediaBox [0 0 612 792] /Contents ' + contentId + ' 0 R /Resources << /Font << /F1 ' + fontId + ' 0 R >>' + xo + ' >> >>');
     pageIds.push(pageId);
   }
   const kids = pageIds.map((id) => id + ' 0 R').join(' ');
   const pagesId = add('<< /Type /Pages /Kids [' + kids + '] /Count ' + pageIds.length + ' >>');
-  for (let i = 0; i < objs.length; i++) objs[i] = objs[i].replace('/Parent PAGES', '/Parent ' + pagesId + ' 0 R');
+  for (let i = 0; i < objs.length; i++) if (typeof objs[i] === 'string') objs[i] = objs[i].replace('/Parent PAGES', '/Parent ' + pagesId + ' 0 R');
   const catalogId = add('<< /Type /Catalog /Pages ' + pagesId + ' 0 R >>');
-  let pdf = '%PDF-1.4\n';
+  const parts = ['%PDF-1.4\n'];
   const offsets = [0];
+  let pos = parts[0].length;
   for (let i = 0; i < objs.length; i++) {
-    offsets.push(pdf.length);
-    pdf += (i + 1) + ' 0 obj\n' + objs[i] + '\nendobj\n';
+    offsets.push(pos);
+    const body = objs[i];
+    const head = (i + 1) + ' 0 obj\n';
+    const tail = '\nendobj\n';
+    parts.push(head, body, tail);
+    pos += head.length + (typeof body === 'string' ? body.length : body.length) + tail.length;
   }
-  const xref = pdf.length;
-  pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
-  for (let i = 1; i < offsets.length; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
-  pdf += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
-  return new TextEncoder().encode(pdf);
+  const xref = pos;
+  let xrefText = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
+  for (let i = 1; i < offsets.length; i++) xrefText += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  xrefText += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  parts.push(xrefText);
+  return agrPdfBytes(parts);
 }
 
 function agrB64(bytes) {
@@ -873,7 +1327,7 @@ async function agrSendCountersignMail(env, deal, origin) {
     if (!link) continue;
     let mail = { ok: false, error: 'Countersign email failed.' };
     try {
-      mail = await agrSendEmail(env, row.email, 'Please countersign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + row.name + ',\n\nA Vendor Creator Agreement for ' + deal.business_name + ' needs your signature as ' + row.name + ', Member.\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + row.token_expires_at + ' UTC.\n\nSouthBridge Media');
+      mail = await agrSendEmail(env, row.email, 'Please Sign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + row.name + ',\n\nA Vendor Creator Agreement for ' + deal.business_name + ' needs your signature as ' + row.name + ', Member.\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + row.token_expires_at + ' UTC.\n\nSouthBridge Media');
     } catch (err) {
       mail = { ok: false, error: agrMailError(err) };
       console.error('agreement email failed', row.email, mail.error);
@@ -900,7 +1354,7 @@ async function agrFinalizeVendor(env, deal, plan) {
   if (!frozen || frozen.rendered_sha256 !== sha) return frozen;
   await agrAttachSigns(env, frozen);
   frozen._effective = effective;
-  const pdfBytes = agrBuildPdf(frozen, plan);
+  const pdfBytes = await agrBuildPdf(frozen, plan);
   const key = 'agreements/' + frozen.public_id + '.pdf';
   await agrStoreFile(env, key, pdfBytes, 'application/pdf');
   await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
@@ -1394,7 +1848,7 @@ async function agreementsAdmin(req, env, url, p, who) {
     let mail = { ok: false, error: 'Email did not send.' };
     try {
       mail = vendor
-        ? await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
+        ? await agrSendEmail(env, email, 'Please Sign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
         : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
     } catch (err) {
       mail = { ok: false, error: agrMailError(err) };
@@ -1591,8 +2045,11 @@ async function agreementsPublic(req, env, url, p) {
       await env.DB.prepare(`UPDATE agreement_deals SET status = 'viewed', viewed_at = ?, updated_at = ? WHERE id = ? AND status = 'sent'`).bind(agrNow(), agrNow(), deal.id).run();
       await agrEvent(env, deal.id, 'viewed', 'Customer opened the signing page.', deal.customer_email);
     }
-    const rendered = deal.rendered_html || agrFill(tpl.body, deal, plan);
+    const role = agrSignRole(deal, countersign);
     const signed = countersign ? !!countersign.signed_at : !!deal.signed_at;
+    const rendered = deal.rendered_html || agrFill(tpl.body, deal, plan);
+    const docHtml = signed || deal.rendered_html ? agrInkHtml(agrEsc(rendered), deal) : agrDocHtml(agrInteractiveText(deal, plan, tpl), role, deal, true);
+    const requiredCount = agrRequiredSpots(role).length;
     const vendorNote = agrIsVendor(deal)
       ? (vendorDone ? '<p>This Vendor Creator Agreement is signed. There is no payment step.</p>' : '<p>This Vendor Creator Agreement is fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed.</p>')
       : '';
@@ -1600,20 +2057,39 @@ async function agreementsPublic(req, env, url, p) {
       ? `<p>This agreement was signed by ${agrEsc(countersign.signer_name)} on ${agrEsc(countersign.signed_at)} UTC.</p>${vendorNote}`
       : `<p>This agreement was signed by ${agrEsc(deal.signer_name)} on ${agrEsc(deal.signed_at)} UTC.</p>${agrIsVendor(deal) ? vendorNote : `<p><a class="agr-btn" href="/agreement/${token}/pay">Continue to payment</a></p>`}`;
     const lead = countersign
-      ? `Please read the agreement, consent to electronic records, and type your full legal name to sign as ${agrEsc(countersign.name)}, Member.`
-      : 'Please read the agreement, consent to electronic records, and type your full legal name to sign.';
+      ? `Please read the agreement, adopt your signature and initials, and complete each marked spot to sign as ${agrEsc(countersign.name)}, Member.`
+      : 'Please read the agreement, adopt your signature and initials, and complete each marked spot.';
     const body = `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
       <p class="agr-lead">${lead}</p>
-      <div class="agr-doc">${agrEsc(rendered)}</div>
-      ${signed ? signedNote : `
-      <form method="post" action="/agreement/${token}/sign">
-        <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
-        <label><span>Full legal name</span><input name="signer_name" required maxlength="160" autocomplete="name"></label>
-        <p>Optional drawn signature</p>
-        <canvas id="agr-pad" class="agr-pad" width="640" height="160" tabindex="0" aria-label="Optional signature pad. Drawing is optional because the typed legal name is the signature."></canvas>
+      ${signed ? `<div class="agr-doc">${docHtml}</div>${signedNote}` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">
+        <div class="agr-guide">
+          <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
+          <div class="agr-guide-bar">
+            <button class="agr-btn sec" type="button" id="agr-next">Next</button>
+            <p id="agr-count" aria-live="polite">0 of ${requiredCount} required</p>
+            <button class="agr-btn" type="submit" id="agr-finish" disabled>Sign</button>
+          </div>
+        </div>
+        <section class="agr-adopt" id="agr-adopt" aria-labelledby="agr-adopt-title">
+          <h2 id="agr-adopt-title">Adopt your signature</h2>
+          <label><span>Full legal name</span><input id="agr-signer-name" name="signer_name" required maxlength="160" autocomplete="name"></label>
+          <div class="agr-preview" id="agr-sign-preview" aria-live="polite"></div>
+          <p><button class="agr-btn sec" type="button" id="agr-draw-sign">Draw signature instead</button></p>
+          <canvas id="agr-pad" class="agr-pad" width="640" height="160" tabindex="0" hidden aria-label="Draw your signature"></canvas>
+          <p class="agr-draw-actions" id="agr-clear-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear">Clear signature drawing</button></p>
+          <label><span>Initials</span><input id="agr-initials-input" maxlength="6" autocomplete="off"></label>
+          <div class="agr-preview" id="agr-init-preview" aria-live="polite"></div>
+          <p><button class="agr-btn sec" type="button" id="agr-draw-init">Draw initials instead</button></p>
+          <canvas id="agr-init-pad" class="agr-pad agr-init-pad" width="320" height="120" tabindex="0" hidden aria-label="Draw your initials"></canvas>
+          <p class="agr-draw-actions" id="agr-clear-init-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear-init">Clear initials drawing</button></p>
+          <p><button class="agr-btn" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
+        </section>
         <input type="hidden" name="signature" id="agr-signature" value="">
-        <p><button class="agr-btn sec" type="button" id="agr-clear">Clear drawing</button></p>
-        <button class="agr-btn" type="submit">Sign</button>
+        <input type="hidden" name="initials_image" id="agr-initials-image" value="">
+        <input type="hidden" name="spots" id="agr-spots" value="">
+        <input type="hidden" name="initials" id="agr-initials" value="">
+        <input type="hidden" name="adopted" id="agr-adopted" value="">
+        <div class="agr-doc">${docHtml}</div>
       </form>`}</main>`;
     return new Response(agrPublicDoc('Sign agreement', body, nonce), { headers: agrPublicHeaders(nonce) });
   }
@@ -1629,35 +2105,57 @@ async function agreementsPublic(req, env, url, p) {
     if (signer.length < 2) {
       return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Legal name is required</h1><p>Type your full legal name to sign.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
     }
+    const role = agrSignRole(deal, countersign);
+    const required = agrRequiredSpots(role);
+    const spots = String(b.spots || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (required.some((spot) => !spots.includes(spot))) {
+      return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Finish the marked spots</h1><p>Complete every Sign here and Initial here tag on the agreement before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+    }
+    const initials = String(b.initials || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6) || agrInitialsFromName(signer);
+    if (initials.length < 2) {
+      return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Initials are required</h1><p>Adopt your initials and initial each marked page before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+    }
+    const png = agrPngOk(b.signature) ? String(b.signature) : '';
+    const initPng = agrPngOk(b.initials_image) ? String(b.initials_image) : '';
+    if (String(b.adopted || '') !== '1' || !png || !initPng) {
+      return new Response(agrPublicDoc('Sign agreement', '<main id="main" class="agr-sign"><h1>Adopt your signature</h1><p>Adopt both a signature and initials before signing.</p><p><a href="/agreement/' + token + '">Return to the agreement</a></p></main>', nonce), { status: 400, headers: agrPublicHeaders(nonce) });
+    }
     const now = agrNow();
+    const pages = role === 'client' ? ['1'] : ['1', '2', '3'];
+    const initialsMap = {};
+    for (const page of pages) initialsMap[page] = { value: initials, at: now };
+    const initialsJson = JSON.stringify(initialsMap);
     const ua = String(req.headers.get('user-agent') || '').slice(0, 400);
-    const sig = String(b.signature || '');
-    const png = sig.startsWith('data:image/png;base64,') ? sig.slice(0, 200000) : '';
     if (countersign) {
-      await env.DB.prepare(`UPDATE agreement_countersigns SET signer_name = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ? WHERE id = ? AND signed_at IS NULL`)
-        .bind(signer, now, ip, ua, AGR_CONSENT, now, png, countersign.id).run();
+      await env.DB.prepare(`UPDATE agreement_countersigns SET signer_name = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, initials_json = ?, initials_png = ? WHERE id = ? AND signed_at IS NULL`)
+        .bind(signer, now, ip, ua, AGR_CONSENT, now, png, initialsJson, initPng, countersign.id).run();
       await agrEvent(env, deal.id, 'countersigned', countersign.name + ' signed as ' + signer + '.', signer);
       const fresh = await agrDealById(env, deal.id);
       await agrFinalizeVendor(env, fresh, plan);
       return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
     }
     if (agrIsVendor(deal)) {
-      await env.DB.prepare(`UPDATE agreement_deals SET status = CASE WHEN status = 'sent' THEN 'viewed' ELSE status END, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
-        .bind(signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, now, deal.id).run();
+      await env.DB.prepare(`UPDATE agreement_deals SET status = CASE WHEN status = 'sent' THEN 'viewed' ELSE status END, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, initials_json = ?, initials_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
+        .bind(signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, initialsJson, initPng, now, deal.id).run();
       await agrEvent(env, deal.id, 'creator_signed', 'Creator signed as ' + signer + '.', signer);
       const fresh = await agrDealById(env, deal.id);
       await agrFinalizeVendor(env, fresh, plan);
       return new Response(null, { status: 303, headers: { location: '/agreement/' + token } });
     }
+    deal.signer_name = signer;
+    deal.signed_at = now;
+    deal.initials_json = initialsJson;
+    deal.signature_png = png;
+    deal.initials_png = initPng;
     const rendered = agrFill(tpl.body, deal, plan);
     const sha = await agrSha256(rendered);
-    await env.DB.prepare(`UPDATE agreement_deals SET status = 'signed', rendered_html = ?, rendered_sha256 = ?, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
-      .bind(rendered, sha, signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, now, deal.id).run();
+    await env.DB.prepare(`UPDATE agreement_deals SET status = 'signed', rendered_html = ?, rendered_sha256 = ?, signer_name = ?, signer_email = ?, signed_at = ?, signer_ip = ?, signer_ua = ?, consent_text = ?, consent_at = ?, signature_png = ?, initials_json = ?, initials_png = ?, updated_at = ? WHERE id = ? AND signed_at IS NULL`)
+      .bind(rendered, sha, signer, deal.customer_email, now, ip, ua, AGR_CONSENT, now, png, initialsJson, initPng, now, deal.id).run();
     const frozen = await agrDealById(env, deal.id);
     if (frozen.rendered_sha256 !== sha) {
       return new Response('The signed agreement could not be frozen.', { status: 500 });
     }
-    const pdfBytes = agrBuildPdf(frozen, plan);
+    const pdfBytes = await agrBuildPdf(frozen, plan);
     const key = 'agreements/' + frozen.public_id + '.pdf';
     await agrStoreFile(env, key, pdfBytes, 'application/pdf');
     await env.DB.prepare('UPDATE agreement_deals SET pdf_key = ? WHERE id = ?').bind(key, deal.id).run();
