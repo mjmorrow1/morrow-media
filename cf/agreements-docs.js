@@ -3,7 +3,8 @@
 
 const AGR_DOC_KINDS = ['vendor', 'base', 'full', 'premier'];
 const AGR_DOC_ROLES = ['customer', 'matt', 'adam', 'sender'];
-const AGR_DOC_TYPES = ['signature', 'initials', 'date', 'name', 'text', 'checkbox'];
+const AGR_DOC_TYPES = ['signature', 'initials', 'date', 'name', 'text', 'checkbox', 'dropdown', 'radio', 'file'];
+const AGR_ROLE_COLORS = { customer: '#e07a2f', matt: '#2f6fed', adam: '#7a4fd6', sender: '#5c5852' };
 const AGR_MERGE_VARS = ['customer_name', 'business_name', 'email', 'phone', 'social_handle', 'plan_name', 'setup_price', 'monthly_price', 'effective_date'];
 
 async function agrEnsureDocs(env) {
@@ -12,6 +13,16 @@ async function agrEnsureDocs(env) {
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN doc_template_id INTEGER').run(); } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN doc_snapshot_json TEXT').run(); } catch (_) {}
   try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN field_values_json TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_doc_templates ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 0').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_doc_templates ADD COLUMN roles_json TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_template_fields ADD COLUMN access TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_template_fields ADD COLUMN placeholder TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_template_fields ADD COLUMN date_format TEXT').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_template_fields ADD COLUMN autofill_signed INTEGER NOT NULL DEFAULT 1').run(); } catch (_) {}
+  try { await env.DB.prepare('ALTER TABLE agreement_template_fields ADD COLUMN field_key TEXT').run(); } catch (_) {}
+  for (const col of ['approval_status TEXT', 'approval_note TEXT', 'email_subject TEXT', 'email_message TEXT', 'allow_download INTEGER NOT NULL DEFAULT 1', 'email_pdf_on_complete INTEGER NOT NULL DEFAULT 1', 'document_type TEXT', 'counterparty_name TEXT', 'agreement_date TEXT', 'expiration_date TEXT', 'variables_json TEXT']) {
+    try { await env.DB.prepare('ALTER TABLE agreement_deals ADD COLUMN ' + col).run(); } catch (_) {}
+  }
 }
 
 function agrDocKind(planKey) {
@@ -120,8 +131,8 @@ async function agrSaveFields(env, templateId, fields) {
   await env.DB.prepare('DELETE FROM agreement_template_fields WHERE template_id = ?').bind(templateId).run();
   const now = agrNow();
   for (const f of fields) {
-    await env.DB.prepare(`INSERT INTO agreement_template_fields (template_id, page, field_type, role, required, merge_var, cover_text, x, y, w, h, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(templateId, f.page, f.field_type, f.role, f.required ? 1 : 0, f.merge_var || '', f.cover_text ? 1 : 0, f.x, f.y, f.w, f.h, f.label || '', now).run();
+    await env.DB.prepare(`INSERT INTO agreement_template_fields (template_id, page, field_type, role, required, merge_var, cover_text, x, y, w, h, label, created_at, access, placeholder, date_format, autofill_signed, field_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(templateId, f.page, f.field_type, f.role, f.required ? 1 : 0, f.merge_var || '', f.cover_text ? 1 : 0, f.x, f.y, f.w, f.h, f.label || '', now, f.access || 'required', f.placeholder || '', f.date_format || 'MM / DD / YYYY', f.autofill_signed === 0 ? 0 : 1, f.field_key || '').run();
   }
 }
 async function agrEnsureGeneratedTemplate(env, kind, plan) {
@@ -443,15 +454,41 @@ async function agrDocsAdmin(req, env, url, p, who) {
     const body = `<h1>Place fields</h1><p class="agr-lead">${agrEsc(tpl.name)} · ${agrEsc(tpl.kind)} · version ${tpl.version}. Drag a field onto a page. Coordinates are saved in PDF points.</p>
       <div id="agr-field-editor" data-template-id="${tpl.id}" data-pages="${tpl.page_count}" data-pdf="/admin/agreements/documents/${tpl.id}/pdf">
         <div class="agr-field-tools">
+          <div class="agr-palette" role="toolbar" aria-label="Field palette">
+            <button type="button" class="agr-btn sec" data-agr-palette="signature">Signature</button>
+            <button type="button" class="agr-btn sec" data-agr-palette="initials">Initials</button>
+            <button type="button" class="agr-btn sec" data-agr-palette="text">Text field</button>
+            <button type="button" class="agr-btn sec" data-agr-palette="date">Date</button>
+            <button type="button" class="agr-btn sec" id="agr-palette-more" aria-expanded="false">Show all</button>
+            <span id="agr-palette-extra" hidden>
+              <button type="button" class="agr-btn sec" data-agr-palette="checkbox">Checkbox</button>
+              <button type="button" class="agr-btn sec" data-agr-palette="dropdown">Dropdown</button>
+              <button type="button" class="agr-btn sec" data-agr-palette="radio">Radio buttons</button>
+              <button type="button" class="agr-btn sec" data-agr-palette="file">File upload</button>
+            </span>
+          </div>
+          <label>Assign to <select id="agr-field-role"><option value="customer">Customer/Creator</option><option value="matt">SouthBridge Member 1</option><option value="adam">SouthBridge Member 2</option><option value="sender">Sender-filled</option></select></label>
           <label>Type <select id="agr-field-type"><option value="signature">Signature</option><option value="initials">Initials</option><option value="date">Date signed</option><option value="name">Full name</option><option value="text">Text</option><option value="checkbox">Checkbox</option></select></label>
-          <label>Role <select id="agr-field-role"><option value="customer">Customer/Creator</option><option value="matt">Matthew Morrow</option><option value="adam">Adam Vanderloop</option><option value="sender">Sender-filled</option></select></label>
           <label>Merge <select id="agr-field-merge"><option value="">None</option>${AGR_MERGE_VARS.map((v) => `<option value="${v}">${v}</option>`).join('')}</select></label>
           <label><input type="checkbox" id="agr-field-required" checked> Required</label>
           <label><input type="checkbox" id="agr-field-cover"> Cover underlying text</label>
+          <label><input type="checkbox" id="agr-require-approval"${Number(tpl.require_approval) ? ' checked' : ''}> Require approval</label>
           <button class="agr-btn" type="button" id="agr-field-add">Add field</button>
           <button class="agr-btn sec" type="button" id="agr-field-initials">Add initials to every page</button>
           <button class="agr-btn" type="button" id="agr-field-save">Save fields</button>
         </div>
+        <aside id="agr-field-props" class="agr-field-props" hidden>
+          <h2>Field properties</h2>
+          <label>Assign to <select id="agr-prop-role"><option value="customer">Customer/Creator</option><option value="matt">SouthBridge Member 1</option><option value="adam">SouthBridge Member 2</option><option value="sender">Sender-filled</option></select></label>
+          <label>Field type <select id="agr-prop-access"><option value="required">Required</option><option value="optional">Optional</option><option value="readonly">Read-only</option></select></label>
+          <label>Placeholder <input id="agr-prop-placeholder" maxlength="80"></label>
+          <label>Date format <input id="agr-prop-date" value="MM / DD / YYYY"></label>
+          <label><input type="checkbox" id="agr-prop-autofill" checked> Autofill with date signed</label>
+          <label>Field ID <input id="agr-prop-id" maxlength="40"></label>
+          <button type="button" class="agr-btn sec" id="agr-prop-copy">Copy</button>
+          <button type="button" class="agr-btn sec" id="agr-prop-dup">Duplicate</button>
+          <button type="button" class="agr-btn sec" id="agr-prop-del">Delete</button>
+        </aside>
         <p id="agr-field-status" aria-live="polite"></p>
         <div id="agr-field-pages"></div>
         <script type="application/json" id="agr-field-data">${JSON.stringify(fields).replace(/</g, '\\u003c')}</script>
@@ -499,14 +536,20 @@ async function agrDocsAdmin(req, env, url, p, who) {
       const page = Number(f.page);
       if (!field_type || !role || !(page >= 1 && page <= tpl.page_count)) continue;
       clean.push({
-        page, field_type, role, required: f.required ? 1 : 0,
+        page, field_type, role, required: f.access === 'optional' || f.access === 'readonly' ? 0 : (f.required ? 1 : 0),
         merge_var: AGR_MERGE_VARS.includes(f.merge_var) ? f.merge_var : '',
         cover_text: f.cover_text ? 1 : 0,
         x: Number(f.x) || 0, y: Number(f.y) || 0, w: Math.max(12, Number(f.w) || 40), h: Math.max(10, Number(f.h) || 16),
         label: String(f.label || '').slice(0, 80),
+        access: f.access === 'optional' || f.access === 'readonly' ? f.access : 'required',
+        placeholder: String(f.placeholder || '').slice(0, 80),
+        date_format: String(f.date_format || 'MM / DD / YYYY').slice(0, 32),
+        autofill_signed: f.autofill_signed === false ? 0 : 1,
+        field_key: String(f.field_key || '').slice(0, 40),
       });
     }
     await agrSaveFields(env, tpl.id, clean);
+    if (typeof b.require_approval === 'boolean') await env.DB.prepare('UPDATE agreement_doc_templates SET require_approval = ? WHERE id = ?').bind(b.require_approval ? 1 : 0, tpl.id).run();
     await env.DB.prepare('UPDATE agreement_doc_templates SET version = version + 1, updated_at = ? WHERE id = ?').bind(agrNow(), tpl.id).run();
     return new Response(JSON.stringify({ ok: true, count: clean.length }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }

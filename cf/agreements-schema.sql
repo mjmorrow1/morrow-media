@@ -196,3 +196,22 @@ CREATE TABLE IF NOT EXISTS admin_users (
 ALTER TABLE admin_users ADD COLUMN stripe_connect_account_id TEXT;
 ALTER TABLE admin_users ADD COLUMN stripe_payout_status TEXT;
 ALTER TABLE agreement_commissions ADD COLUMN stripe_transfer_id TEXT;
+
+ALTER TABLE agreement_doc_templates ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agreement_doc_templates ADD COLUMN roles_json TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN access TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN placeholder TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN date_format TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN autofill_signed INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_template_fields ADD COLUMN field_key TEXT;
+ALTER TABLE agreement_deals ADD COLUMN approval_status TEXT;
+ALTER TABLE agreement_deals ADD COLUMN approval_note TEXT;
+ALTER TABLE agreement_deals ADD COLUMN email_subject TEXT;
+ALTER TABLE agreement_deals ADD COLUMN email_message TEXT;
+ALTER TABLE agreement_deals ADD COLUMN allow_download INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_deals ADD COLUMN email_pdf_on_complete INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_deals ADD COLUMN document_type TEXT;
+ALTER TABLE agreement_deals ADD COLUMN counterparty_name TEXT;
+ALTER TABLE agreement_deals ADD COLUMN agreement_date TEXT;
+ALTER TABLE agreement_deals ADD COLUMN expiration_date TEXT;
+ALTER TABLE agreement_deals ADD COLUMN variables_json TEXT;

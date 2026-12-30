@@ -368,6 +368,9 @@ function assertBase64Pdf(content, label) {
   assert(templateId, 'template upload did not open the field editor');
   const editorHtml = await (await fetch(base + '/admin/agreements/documents/' + templateId, { headers: { cookie } })).text();
   assert(editorHtml.includes('agr-field-editor') && editorHtml.includes('Add initials to every page') && editorHtml.includes('Cover underlying text'), 'field editor missing placement controls');
+  assert(editorHtml.includes('Show all') && editorHtml.includes('Assign to') && editorHtml.includes('Require approval') && editorHtml.includes('Field properties'), 'field editor missing the palette, role assignment, or properties panel');
+  const sendPage = await (await fetch(base + '/admin/deals/new', { headers: { cookie } })).text();
+  assert(sendPage.includes('Add recipients') && sendPage.includes('Fill variables') && sendPage.includes('Email subject') && sendPage.includes('Allow downloading'), 'send page missing the workflow stepper, variables, or delivery settings');
   const savedFields = await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: base, cookie },
@@ -390,6 +393,7 @@ function assertBase64Pdf(content, label) {
   assert(uploadSend.status === 303, 'uploaded template send failed: ' + uploadSend.status + ' ' + uploadSend.headers.get('location'));
   const uploadDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('morgan@example.com');
   assert(uploadDeal && uploadDeal.doc_snapshot_json && uploadDeal.doc_snapshot_json.includes('"customer_name":"Morgan Blake"'), 'send did not snapshot the template fields and merge values');
+  assert(uploadDeal.document_type && uploadDeal.counterparty_name === 'Blake Co' && uploadDeal.agreement_date, 'deal metadata was not stored');
   const snapBefore = uploadDeal.doc_snapshot_json;
   await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
     method: 'POST',
@@ -414,6 +418,41 @@ function assertBase64Pdf(content, label) {
   assert(uploadText.includes('Morgan Blake') && uploadText.includes('Certificate of completion'), 'stamped PDF missing the merge value or certificate page');
   const uploadMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed') && String(msg.to || '').includes('morgan@example.com'));
   if (uploadMail) assertBindingPdf(uploadMail, 'uploaded template email');
+
+  await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ require_approval: true, fields: [
+      { page: 1, field_type: 'signature', role: 'customer', required: true, x: 72, y: 120, w: 200, h: 36 },
+      { page: 1, field_type: 'initials', role: 'customer', required: true, x: 500, y: 28, w: 54, h: 22 },
+    ] }),
+  });
+  const madeApprover = await fetch(base + '/admin/users', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie }, body: 'email=approver.rep%40example.com', redirect: 'manual' });
+  const approverToken = decodeURIComponent(String(madeApprover.headers.get('location') || '').match(/issued=([^&]+)/)[1]);
+  await fetch(base + '/admin/setup-account', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base }, body: 'token=' + encodeURIComponent(approverToken) + '&password=rep-password-1&confirm=rep-password-1', redirect: 'manual' });
+  await fetch(base + '/admin/users/permissions', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie }, body: 'email=approver.rep%40example.com&perm=agreements', redirect: 'manual' });
+  const approverLogin = await fetch(base + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base }, body: 'email=approver.rep%40example.com&password=rep-password-1', redirect: 'manual' });
+  const approverCookie = (approverLogin.headers.getSetCookie ? approverLogin.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const held = await fetch(base + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie: approverCookie },
+    body: 'customer_name=Hold+Client&business_name=Hold+Co&customer_email=hold%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(held.status === 303 && String(held.headers.get('location') || '').includes('Submitted%20for%20approval'), 'rep send did not wait for approval');
+  const heldDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('hold@example.com');
+  assert(heldDeal && heldDeal.status === 'pending_approval' && heldDeal.approval_status === 'to approve', 'approval status was not to approve');
+  const heldMail = emails.find((msg) => String(msg.to || '').includes('hold@example.com'));
+  assert(!heldMail, 'customer email was sent before approval');
+  const approved = await fetch(base + '/admin/deals/' + heldDeal.id + '/approve', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
+    body: 'message=Looks+good',
+    redirect: 'manual',
+  });
+  assert(approved.status === 303, 'owner approve failed');
+  const approvedDeal = db.prepare('SELECT status, approval_status, approval_note FROM agreement_deals WHERE id = ?').get(heldDeal.id);
+  assert(approvedDeal && approvedDeal.status === 'sent' && approvedDeal.approval_status === 'approved' && approvedDeal.approval_note === 'Looks good', 'approval did not mark the agreement approved');
 
   server.close();
 
