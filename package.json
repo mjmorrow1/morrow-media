@@ -14,6 +14,7 @@
     "build:cf": "node scripts/build-cf.js",
     "build:agreements": "node scripts/build-agreements.js",
     "agreements-check": "node scripts/agreements-check.js",
+    "agreement-detect-check": "node scripts/agreement-detect-check.js",
     "dev:worker": "node scripts/build-agreements.js && node scripts/worker-dev.js",
     "redeploy": "./scripts/redeploy.sh"
   },

@@ -104,131 +104,9 @@ async function agrActiveDocTemplate(env, kind) {
 async function agrTemplateFields(env, templateId) {
   return (await env.DB.prepare('SELECT * FROM agreement_template_fields WHERE template_id = ? ORDER BY page ASC, id ASC').bind(templateId).all()).results || [];
 }
-async function agrPdfTextLines(bytes) {
-  const mupdf = await agrLoadMupdf();
-  if (!mupdf) return null;
-  const raw = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  const pdf = mupdf.Document.openDocument(raw, 'application/pdf');
-  const lines = [];
-  for (let i = 0; i < pdf.countPages(); i++) {
-    const page = pdf.loadPage(i);
-    const bounds = page.getBounds();
-    const pageHeight = Math.max(1, bounds[3] - bounds[1]);
-    const json = JSON.parse(page.toStructuredText('preserve-whitespace').asJSON());
-    for (const block of json.blocks || []) {
-      for (const line of block.lines || []) {
-        const text = String(line.text || '');
-        if (!text.trim()) continue;
-        lines.push({
-          page: i + 1,
-          text,
-          x: Number(line.bbox && line.bbox.x) || Number(line.x) || 0,
-          y: pageHeight - (Number(line.y) || 0),
-          w: Number(line.bbox && line.bbox.w) || 40,
-          h: Number(line.bbox && line.bbox.h) || 12,
-          pageHeight,
-          pageWidth: Math.max(1, bounds[2] - bounds[0]),
-        });
-      }
-    }
-  }
-  return lines;
-}
-function agrRunBox(line, start, end, tall) {
-  const len = Math.max(1, line.text.length);
-  const x = line.x + (start / len) * line.w;
-  const w = Math.max(36, ((end - start) / len) * line.w);
-  return { x, y: line.y - 2, w, h: tall ? 22 : Math.max(14, line.h) };
-}
-function agrRoleNear(lines, index) {
-  for (let i = index; i >= Math.max(0, index - 4); i--) {
-    const text = lines[i].text;
-    if (/Matthew Morrow/i.test(text)) return 'matt';
-    if (/Adam Vanderloop/i.test(text)) return 'adam';
-    if (/\b(Creator|Customer|Client)\b/i.test(text)) return 'customer';
-  }
-  for (let i = index + 1; i <= Math.min(lines.length - 1, index + 2); i++) {
-    const text = lines[i].text;
-    if (/Matthew Morrow/i.test(text)) return 'matt';
-    if (/Adam Vanderloop/i.test(text)) return 'adam';
-    if (/\b(Creator|Customer|Client)\b/i.test(text)) return 'customer';
-  }
-  return 'customer';
-}
-function agrDetectFieldsFromLines(lines, kind) {
-  const fields = [];
-  const add = (field) => fields.push(Object.assign({ required: 1, merge_var: '', cover_text: 0, label: '', access: 'required' }, field));
-  const pages = {};
-  for (const line of lines) {
-    if (!pages[line.page]) pages[line.page] = { initials: false, width: line.pageWidth || 612 };
-  }
-  lines.forEach((line, index) => {
-    const text = line.text;
-    const unders = [];
-    const re = /_{3,}/g;
-    let match;
-    while ((match = re.exec(text))) unders.push({ start: match.index, end: match.index + match[0].length });
-    if (/initials\s*:/i.test(text) && unders.length) {
-      pages[line.page].initials = true;
-      if (/SouthBridge initials/i.test(text) && unders.length >= 2) {
-        add(Object.assign({ page: line.page, field_type: 'initials', role: 'matt', label: 'Matt initials' }, agrRunBox(line, unders[0].start, unders[0].end, true)));
-        add(Object.assign({ page: line.page, field_type: 'initials', role: 'adam', label: 'Adam initials' }, agrRunBox(line, unders[1].start, unders[1].end, true)));
-      } else {
-        const role = /Creator initials/i.test(text) ? 'customer' : agrRoleNear(lines, index);
-        add(Object.assign({ page: line.page, field_type: 'initials', role, label: 'Initials' }, agrRunBox(line, unders[0].start, unders[0].end, true)));
-      }
-    }
-    if (/(Signature|By)\s*:/i.test(text) && unders.length) {
-      const sig = unders[0];
-      const nextName = lines[index + 1] && /^Name:/i.test(lines[index + 1].text) ? lines[index + 1].text : '';
-      const role = /Matthew Morrow/i.test(nextName) ? 'matt' : /Adam Vanderloop/i.test(nextName) ? 'adam' : agrRoleNear(lines, index);
-      add(Object.assign({ page: line.page, field_type: 'signature', role, label: 'Signature' }, agrRunBox(line, sig.start, sig.end, true)));
-    }
-    if (/Date\s*:/i.test(text) && unders.length) {
-      const dateRun = unders[unders.length - 1];
-      const nextName = lines[index + 1] && /^Name:/i.test(lines[index + 1].text) ? lines[index + 1].text : '';
-      const role = /Matthew Morrow/i.test(nextName) ? 'matt' : /Adam Vanderloop/i.test(nextName) ? 'adam' : agrRoleNear(lines, index);
-      add(Object.assign({ page: line.page, field_type: 'date', role, label: 'Date signed', required: 0 }, agrRunBox(line, dateRun.start, dateRun.end, false)));
-    }
-    const nameLine = text.match(/^Name:\s*(.+)$/i);
-    if (nameLine && !/_{3,}/.test(nameLine[1])) {
-      const role = /Matthew Morrow/i.test(nameLine[1]) ? 'matt' : /Adam Vanderloop/i.test(nameLine[1]) ? 'adam' : agrRoleNear(lines, index);
-      add(Object.assign({ page: line.page, field_type: 'name', role, label: 'Full name', required: 0, cover_text: 1 }, agrRunBox(line, text.indexOf(nameLine[1]), text.length, false)));
-    }
-    const creator = text.match(/and\s+(.+?)\s+\("Creator"\)/i);
-    if (creator) add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'customer_name', cover_text: 1, required: 0, label: 'Customer name' }, agrRunBox(line, text.indexOf(creator[1]), text.indexOf(creator[1]) + creator[1].length, false)));
-    const brand = text.match(/under the brand\s+(.+?)\s+\((@[^)]+)\)/i);
-    if (brand) {
-      add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand' }, agrRunBox(line, text.indexOf(brand[1]), text.indexOf(brand[1]) + brand[1].length, false)));
-      add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle' }, agrRunBox(line, text.indexOf(brand[2]), text.indexOf(brand[2]) + brand[2].length, false)));
-    }
-    const company = text.match(/^Company \/ Social Media Brand:\s*(.+?)\s+\((@[^)]+)\)/i);
-    if (company) {
-      add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand' }, agrRunBox(line, text.indexOf(company[1]), text.indexOf(company[1]) + company[1].length, false)));
-      add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle' }, agrRunBox(line, text.indexOf(company[2]), text.indexOf(company[2]) + company[2].length, false)));
-    }
-    const email = text.match(/^Email:\s*(\S+@\S+)/i);
-    if (email) add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'email', cover_text: 1, required: 0, label: 'Email' }, agrRunBox(line, text.indexOf(email[1]), text.indexOf(email[1]) + email[1].length, false)));
-    const printedName = text.match(/^Name:\s*(.+)$/i);
-    if (printedName && !/Matthew Morrow|Adam Vanderloop|_{3,}/i.test(printedName[1]) && agrRoleNear(lines, index) === 'customer') {
-      add(Object.assign({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'customer_name', cover_text: 1, required: 0, label: 'Customer name' }, agrRunBox(line, text.indexOf(printedName[1]), text.length, false)));
-    }
-  });
-  const pageCount = Math.max(1, ...Object.keys(pages).map(Number), 1);
-  for (let page = 1; page <= pageCount; page++) {
-    const info = pages[page] || { initials: false, width: 612 };
-    if (!info.initials) add({ page, field_type: 'initials', role: 'customer', label: 'Initials', x: (info.width || 612) - 112, y: 28, w: 54, h: 22 });
-    if (kind === 'vendor') {
-      const hasMatt = fields.some((f) => f.page === page && f.role === 'matt' && f.field_type === 'initials');
-      const hasAdam = fields.some((f) => f.page === page && f.role === 'adam' && f.field_type === 'initials');
-      if (!hasMatt) add({ page, field_type: 'initials', role: 'matt', label: 'Matt initials', x: 400, y: 28, w: 40, h: 22 });
-      if (!hasAdam) add({ page, field_type: 'initials', role: 'adam', label: 'Adam initials', x: 448, y: 28, w: 40, h: 22 });
-    }
-  }
-  return fields;
-}
 async function agrAutoPlaceFields(env, templateId, bytes, kind) {
-  const lines = await agrPdfTextLines(bytes);
+  let lines = [];
+  try { lines = await agrPdfTextLines(bytes); } catch (_) { lines = []; }
   if (!lines || !lines.length) return [];
   const fields = agrDetectFieldsFromLines(lines, kind);
   if (fields.length) await agrSaveFields(env, templateId, fields);
@@ -663,7 +541,10 @@ async function agrDocsAdmin(req, env, url, p, who) {
     const b = await req.json().catch(() => ({}));
     const lines = Array.isArray(b.lines) ? b.lines : [];
     const fields = agrDetectFieldsFromLines(lines, tpl.kind);
-    return new Response(JSON.stringify({ ok: true, fields }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    const existing = await agrTemplateFields(env, tpl.id);
+    if (!existing.length && fields.length) await agrSaveFields(env, tpl.id, fields);
+    const saved = existing.length ? existing : await agrTemplateFields(env, tpl.id);
+    return new Response(JSON.stringify({ ok: true, fields: saved.length ? saved : fields }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   const save = p.match(/^\/admin\/agreements\/documents\/(\d+)\/fields$/);
   if (save && req.method === 'POST') {

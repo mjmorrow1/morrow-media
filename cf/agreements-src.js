@@ -1079,7 +1079,7 @@ const AGR_JS = `
             return pdfPage.getTextContent().then(function(content){
               var viewport = pdfPage.getViewport({ scale: 1 });
               (content.items || []).forEach(function(item){
-                if (!item.str) return;
+                if (!item.str || !String(item.str).trim()) return;
                 lines.push({ page: pageNo, text: item.str, x: item.transform[4], y: item.transform[5], w: item.width || 40, h: item.height || 12, pageWidth: viewport.width, pageHeight: viewport.height });
               });
             });
