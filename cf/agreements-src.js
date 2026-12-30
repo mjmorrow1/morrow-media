@@ -501,6 +501,57 @@ const AGR_JS = `
   });
 })();
 
+(function(){
+  function contactsFor(form){
+    var node = form.querySelector('[data-agr-contacts]');
+    if (!node) return [];
+    try { return JSON.parse(node.textContent || '[]'); } catch (e) { return []; }
+  }
+  function setVal(form, name, value){
+    var el = form.querySelector('[name="' + name + '"]');
+    if (el) el.value = value || '';
+  }
+  function fill(form, clear){
+    var sel = form.querySelector('select[data-agr-contact]');
+    var id = sel ? String(sel.value || '') : '';
+    var row = null;
+    contactsFor(form).forEach(function(contact){ if (String(contact.id) === id) row = contact; });
+    var names = ['customer_name','customer_email','business_name','creator_name','brand_name','social_handle','creator_email','creator_phone'];
+    if (!id || clear || !row) {
+      names.forEach(function(name){ setVal(form, name, ''); });
+      return;
+    }
+    setVal(form, 'customer_name', row.name);
+    setVal(form, 'customer_email', row.email);
+    setVal(form, 'business_name', row.company || row.name);
+    setVal(form, 'creator_name', row.name);
+    setVal(form, 'brand_name', row.company || row.name);
+    setVal(form, 'social_handle', row.handle);
+    setVal(form, 'creator_email', row.email);
+    setVal(form, 'creator_phone', row.phone);
+  }
+  document.querySelectorAll('select[data-agr-contact]').forEach(function(sel){
+    sel.addEventListener('change', function(){ fill(sel.form, !sel.value); });
+  });
+  document.querySelectorAll('select[data-agr-kind]').forEach(function(sel){
+    sel.addEventListener('change', function(){
+      var contact = sel.form && sel.form.querySelector('select[data-agr-contact]');
+      if (contact && contact.value) fill(sel.form, false);
+    });
+  });
+})();
+
+(function(){
+  document.querySelectorAll('form[action="/admin/deals/new"]').forEach(function(form){
+    form.addEventListener('submit', function(){
+      var btn = form.querySelector('button[data-agr-send]');
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+    });
+  });
+})();
+
 `;
 
 function agrNow() { return new Date().toISOString(); }
@@ -581,6 +632,7 @@ async function agrEnsure(env) {
     `CREATE TABLE IF NOT EXISTS agreement_commissions (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL UNIQUE, rep_email TEXT NOT NULL, amount_cents INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'owed', owed_at TEXT NOT NULL, paid_at TEXT, paid_note TEXT, paid_by TEXT, stripe_invoice_id TEXT, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_files (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, body BLOB NOT NULL, created_at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_rate_limits (id INTEGER PRIMARY KEY AUTOINCREMENT, bucket TEXT NOT NULL, ip TEXT NOT NULL, at INTEGER NOT NULL)`,
+    `CREATE TABLE IF NOT EXISTS agreement_send_locks (lock_key TEXT PRIMARY KEY, deal_id INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)`,
     `CREATE TABLE IF NOT EXISTS agreement_stripe_events (id TEXT PRIMARY KEY, type TEXT, at TEXT)`,
     `CREATE TABLE IF NOT EXISTS agreement_countersigns (id INTEGER PRIMARY KEY AUTOINCREMENT, deal_id INTEGER NOT NULL, role TEXT NOT NULL, name TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, token_expires_at TEXT NOT NULL, sign_token_enc TEXT, signer_name TEXT, signed_at TEXT, signer_ip TEXT, signer_ua TEXT, consent_text TEXT, consent_at TEXT, signature_png TEXT, initials_json TEXT, initials_png TEXT, created_at TEXT, UNIQUE(deal_id, role))`,
   ];
@@ -841,9 +893,75 @@ async function agrTemplate(env, deal) {
 function agrKindOptions() {
   return '<option value="base">Base Plan, $399 setup + $99/mo</option><option value="full">Full Business Suite, $799 setup + $299/mo</option><option value="vendor">Vendor Creator Agreement</option>';
 }
-function agrSendFieldsHtml(requirePlan) {
+async function agrRecentSend(env, email, planKey, repEmail) {
+  const since = new Date(Date.now() - 60000).toISOString();
+  return env.DB.prepare(`SELECT id FROM agreement_deals WHERE customer_email = ? AND plan_key = ? AND rep_email = ? AND status != 'void' AND created_at >= ? ORDER BY id DESC LIMIT 1`)
+    .bind(email, planKey, repEmail, since).first();
+}
+async function agrClaimSend(env, lockKey) {
+  const now = agrNow();
+  const cutoff = new Date(Date.now() - 60000).toISOString();
+  try {
+    await env.DB.prepare('INSERT INTO agreement_send_locks (lock_key, deal_id, created_at) VALUES (?, 0, ?)').bind(lockKey, now).run();
+    return { claimed: true, dealId: 0 };
+  } catch (_) {
+    const row = await env.DB.prepare('SELECT deal_id, created_at FROM agreement_send_locks WHERE lock_key = ?').bind(lockKey).first();
+    if (row && String(row.created_at || '') >= cutoff) return { claimed: false, dealId: Number(row.deal_id || 0) };
+    await env.DB.prepare('UPDATE agreement_send_locks SET deal_id = 0, created_at = ? WHERE lock_key = ? AND created_at < ?').bind(now, lockKey, cutoff).run();
+    const again = await env.DB.prepare('SELECT deal_id, created_at FROM agreement_send_locks WHERE lock_key = ?').bind(lockKey).first();
+    if (again && again.created_at === now && !Number(again.deal_id || 0)) return { claimed: true, dealId: 0 };
+    return { claimed: false, dealId: Number(again && again.deal_id || 0) };
+  }
+}
+async function agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin) {
+  let mail = { ok: false, error: 'Email did not send.' };
+  try {
+    mail = vendor
+      ? await agrSendEmail(env, email, 'Please Sign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
+      : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
+  } catch (err) {
+    mail = { ok: false, error: agrMailError(err) };
+    console.error('agreement email failed', email, mail.error);
+  }
+  try {
+    if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, email);
+    if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
+  } catch (err) {
+    console.error('agreement follow-up failed', dealId, agrMailError(err));
+  }
+}
+async function agrSendContacts(env, who) {
+  const owner = agrIsOwner(who, env);
+  const email = String(who && who.email || '').toLowerCase();
+  const contacts = owner
+    ? (await env.DB.prepare('SELECT id, name, company, email, phone, social FROM contacts ORDER BY name COLLATE NOCASE LIMIT 300').all()).results || []
+    : (await env.DB.prepare(`SELECT id, name, company, email, phone, social FROM contacts WHERE owner_email IS NULL OR owner_email = '' OR lower(owner_email) = ? ORDER BY name COLLATE NOCASE LIMIT 300`).bind(email).all()).results || [];
+  const deals = (await env.DB.prepare('SELECT contact_id, customer_name, business_name, customer_email, customer_phone, social_handle FROM agreement_deals WHERE contact_id IS NOT NULL ORDER BY id DESC').all()).results || [];
+  const latest = {};
+  for (const deal of deals) {
+    if (deal.contact_id && !latest[deal.contact_id]) latest[deal.contact_id] = deal;
+  }
+  return contacts.map((contact) => {
+    const deal = latest[contact.id] || {};
+    return {
+      id: contact.id,
+      name: contact.name || deal.customer_name || '',
+      company: contact.company || deal.business_name || '',
+      email: contact.email || deal.customer_email || '',
+      phone: contact.phone || deal.customer_phone || '',
+      handle: contact.social || deal.social_handle || '',
+    };
+  });
+}
+function agrContactJson(contacts) {
+  return JSON.stringify(contacts || []).replace(/</g, '\\u003c');
+}
+function agrSendFieldsHtml(requirePlan, contacts) {
   const planReq = requirePlan ? ' data-agr-required="1" required' : '';
-  return `<label class="wide"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
+  const opts = (contacts || []).map((c) => `<option value="${Number(c.id)}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
+  return `<label class="wide"><span>Existing customer</span><select name="contact_id" data-agr-contact><option value="">Create a new customer</option>${opts}</select></label>
+    <script type="application/json" data-agr-contacts>${agrContactJson(contacts)}</script>
+    <label class="wide"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
     <div class="agr-fields" data-agr-fields="plan">
       <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name"${planReq}></label>
       <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email"${planReq}></label>
@@ -1712,14 +1830,15 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const commByDeal = await agrCommissionMap(env, who, ownOnly);
   const totals = agrCommissionTotals(deals, commByDeal);
   const fromField = ownOnly ? '<input type="hidden" name="from" value="sales">' : '';
+  const contacts = await agrSendContacts(env, who);
   const body = `
     ${agrTotalsTable(totals)}
     <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
     <h2>Send an agreement</h2>
     <form class="agr-form" method="post" action="/admin/deals/new">
       ${fromField}
-      ${agrSendFieldsHtml(true)}
-      <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
+      ${agrSendFieldsHtml(true, contacts)}
+      <div class="wide"><button class="agr-btn" type="submit" data-agr-send>Send agreement</button></div>
     </form>
     <h2>Your agreements</h2>
     ${agrRepDealTable(deals, commByDeal)}
@@ -1739,7 +1858,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base), msg);
 }
 
-async function agreementsAdmin(req, env, url, p, who) {
+async function agreementsAdmin(req, env, url, p, who, ctx) {
   await agrEnsure(env);
   if (!(await agrCanUse(who, env))) {
     return new Response(adminDoc('Not allowed', `<div class="login"><div class="box"><h1>Not allowed</h1><p>The agreements permission is required to send website plan agreements.</p><p class="foot"><a href="/admin">Back to dashboard</a></p></div></div>`), { status: 403, headers: adminHeaders() });
@@ -1786,13 +1905,11 @@ async function agreementsAdmin(req, env, url, p, who) {
 
   if (p === '/admin/deals/new' && req.method === 'GET') {
     if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
-    const contacts = (await env.DB.prepare('SELECT id, name, company, email FROM contacts ORDER BY name COLLATE NOCASE LIMIT 300').all()).results || [];
-    const opts = contacts.map((c) => `<option value="${c.id}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
+    const contacts = await agrSendContacts(env, who);
     const body = `<h1>Send an agreement</h1><p class="agr-lead">Pick an existing customer or enter a new one. After sending, copy the signing link and share it. The link expires and cannot be guessed.</p>
       <form class="agr-form" method="post" action="/admin/deals/new">
-        ${agrSendFieldsHtml(false)}
-        <label class="wide"><span>Existing customer</span><select name="contact_id"><option value="">Create a new customer</option>${opts}</select></label>
-        <div class="wide"><button class="agr-btn" type="submit">Send agreement</button></div>
+        ${agrSendFieldsHtml(false, contacts)}
+        <div class="wide"><button class="agr-btn" type="submit" data-agr-send>Send agreement</button></div>
       </form>`;
     return agrAdminShell('Send an agreement', 'deals', body, msg);
   }
@@ -1804,8 +1921,8 @@ async function agreementsAdmin(req, env, url, p, who) {
     let name = String((vendor ? b.creator_name : b.customer_name) || '').trim().slice(0, 160);
     let business = String((vendor ? b.brand_name : b.business_name) || '').trim().slice(0, 160);
     let email = String((vendor ? b.creator_email : b.customer_email) || '').trim().toLowerCase().slice(0, 200);
-    const phone = vendor ? String(b.creator_phone || '').trim().slice(0, 40) : '';
-    const handle = vendor ? agrHandle(b.social_handle) : '';
+    let phone = vendor ? String(b.creator_phone || '').trim().slice(0, 40) : '';
+    let handle = vendor ? agrHandle(b.social_handle) : '';
     const fromSales = owner && String(b.from || '') === 'sales';
     if (contactId) {
       const c = await env.DB.prepare('SELECT * FROM contacts WHERE id = ?').bind(contactId).first();
@@ -1819,10 +1936,16 @@ async function agreementsAdmin(req, env, url, p, who) {
       name = name || c.name || '';
       business = business || c.company || name;
       email = email || String(c.email || '').toLowerCase();
+      if (vendor && (!phone || !handle)) {
+        const latest = await env.DB.prepare('SELECT customer_phone, social_handle FROM agreement_deals WHERE contact_id = ? ORDER BY id DESC LIMIT 1').bind(contactId).first();
+        phone = phone || String(c.phone || (latest && latest.customer_phone) || '').trim().slice(0, 40);
+        handle = handle || agrHandle(c.social || (latest && latest.social_handle) || '');
+      }
     }
     const plan = await agrPlan(env, String(b.plan_key || ''));
     if (!business) business = name;
     const sendBack = owner ? (fromSales ? '/admin/sales' : '/admin/deals/new') : '/admin/deals';
+    const repEmail = String(who.email || '').toLowerCase();
     if (vendor) {
       if (!plan || !name || !business || !handle || !agrEmailOk(email) || !agrPhoneOk(phone)) {
         return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Enter the creator legal name, brand, social handle, a valid email, and a phone number.') } });
@@ -1853,6 +1976,18 @@ async function agreementsAdmin(req, env, url, p, who) {
         }
       }
     }
+    const recent = await agrRecentSend(env, email, plan.key, repEmail);
+    if (recent) {
+      const next = owner ? '/admin/deals/' + recent.id : '/admin/deals';
+      return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent('This agreement was already sent. Copy the signing link below.') } });
+    }
+    const lockKey = email + '|' + plan.key + '|' + repEmail;
+    const claim = await agrClaimSend(env, lockKey);
+    if (!claim.claimed) {
+      const existingId = claim.dealId || (await agrRecentSend(env, email, plan.key, repEmail) || {}).id;
+      const next = owner && existingId ? '/admin/deals/' + existingId : sendBack;
+      return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent('This agreement was already sent. Copy the signing link below.') } });
+    }
     const token = agrToken();
     const tokenHash = await agrSha256(token);
     const tokenEnc = await agrSealToken(env, token);
@@ -1860,28 +1995,23 @@ async function agreementsAdmin(req, env, url, p, who) {
     const exp = new Date(Date.now() + ttlH * 3600 * 1000).toISOString();
     const now = agrNow();
     const publicId = agrPublicId();
-    const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, customer_phone, social_handle, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sign_token_enc, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(publicId, contactId, name, business, email, phone || null, handle || null, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, String(who.email || '').toLowerCase(), tokenHash, exp, tokenEnc, now, now, now).run();
-    const dealId = ins.meta.last_row_id;
+    let dealId = 0;
+    try {
+      const ins = await env.DB.prepare(`INSERT INTO agreement_deals (public_id, contact_id, customer_name, business_name, customer_email, customer_phone, social_handle, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, sign_token_enc, sent_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(publicId, contactId, name, business, email, phone || null, handle || null, plan.key, plan.setup_cents, plan.monthly_cents, plan.commission_cents, repEmail, tokenHash, exp, tokenEnc, now, now, now).run();
+      dealId = ins.meta.last_row_id;
+      await env.DB.prepare('UPDATE agreement_send_locks SET deal_id = ? WHERE lock_key = ?').bind(dealId, lockKey).run();
+    } catch (err) {
+      await env.DB.prepare('DELETE FROM agreement_send_locks WHERE lock_key = ? AND deal_id = 0').bind(lockKey).run();
+      throw err;
+    }
     await agrEvent(env, dealId, 'sent', 'Agreement sent to ' + email + '.', who.email);
     const origin = usersOrigin(url);
     const link = origin + '/agreement/' + token;
-    let mail = { ok: false, error: 'Email did not send.' };
-    try {
-      mail = vendor
-        ? await agrSendEmail(env, email, 'Please Sign a SouthBridge Media Vendor Creator Agreement', 'Hello ' + name + ',\n\nSouthBridge Media sent a Vendor Creator Agreement for ' + business + ' (' + handle + ').\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media')
-        : await agrSendEmail(env, email, 'Please review and sign your SouthBridge Media website plan', 'Hello ' + name + ',\n\nSouthBridge Media sent a website plan agreement for ' + business + '.\nPlan: ' + plan.name + '\nSetup: ' + agrMoney(plan.setup_cents) + '\nMonthly: ' + agrMoney(plan.monthly_cents) + '\n\nReview and sign here:\n' + link + '\n\nThis link expires on ' + exp + ' UTC.\n\nSouthBridge Media');
-    } catch (err) {
-      mail = { ok: false, error: agrMailError(err) };
-      console.error('agreement email failed', email, mail.error);
-    }
-    try {
-      if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, who.email);
-      if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
-    } catch (err) {
-      console.error('agreement follow-up failed', dealId, agrMailError(err));
-    }
-    const note = mail.ok ? 'Agreement sent. Copy the signing link below if you need it.' : 'The deal was saved, but the email did not send. Copy the signing link and share it.';
+    const mailWork = agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin);
+    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(mailWork);
+    else await mailWork;
+    const note = 'Agreement saved. Copy the signing link below if you need it.';
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
   }

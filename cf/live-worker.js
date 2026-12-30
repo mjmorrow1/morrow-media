@@ -912,7 +912,7 @@ async function login(req, env) {
   const now = await locked(env, ip);
   return loginPage(now ? lockMsg : 'Wrong email or password.', email, now ? 429 : 401);
 }
-async function admin(req, env, url, p) {
+async function admin(req, env, url, p, ctx) {
   const isApi = p === '/admin/api' || p.startsWith('/admin/api/');
   // Cross-site POSTs are rejected (on top of the SameSite=Strict cookie).
   // Cross-site requests are rejected (on top of the SameSite=Strict cookie): every non-GET must carry a same-origin Origin, or Referer if Origin is absent.
@@ -987,7 +987,7 @@ async function admin(req, env, url, p) {
   }
   const agrScreen = p === '/admin/sales' || p === '/admin/deals' || p.startsWith('/admin/deals/') || p === '/admin/commissions' || p.startsWith('/admin/commissions/') || p.startsWith('/admin/agreements/');
   if (agrScreen) {
-    const agr = await agreementsAdmin(req, env, url, p, who);
+    const agr = await agreementsAdmin(req, env, url, p, who, ctx);
     if (agr) return ship(agr);
   }
   // ── Signed in
@@ -12000,8 +12000,8 @@ async function workerFetch(req, env, ctx) {
     let p = url.pathname; if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
     const m = p.match(/^\/api\/submit\/([^/]+)$/);
     if (m && req.method === 'POST') return submit(req, env, m[1], ctx);
-    if (p === '/api/admin/contacts/scan') return admin(req, env, url, '/admin/api/contacts/scan');
-    if (p === '/admin' || p.startsWith('/admin/')) return admin(req, env, url, p);
+    if (p === '/api/admin/contacts/scan') return admin(req, env, url, '/admin/api/contacts/scan', ctx);
+    if (p === '/admin' || p.startsWith('/admin/')) return admin(req, env, url, p, ctx);
     if (p.startsWith('/cal/')) return icsFeed(req, env, url, p);
     if (p === '/api/authentisign/webhook') return authentisignWebhook(req);
     if (p.startsWith('/agreement/')) { const signed = await agreementsPublic(req, env, url, p); if (signed) return signed; }

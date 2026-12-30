@@ -131,6 +131,11 @@ CREATE TABLE IF NOT EXISTS agreement_rate_limits (
   ip TEXT NOT NULL,
   at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS agreement_send_locks (
+  lock_key TEXT PRIMARY KEY,
+  deal_id INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS agreement_rate_limits_ip ON agreement_rate_limits (bucket, ip, at);
 
 CREATE TABLE IF NOT EXISTS agreement_stripe_events (

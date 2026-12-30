@@ -91,9 +91,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.10' };
+    const pending = [];
     const r = await W.fetch(new Request('http://127.0.0.1:' + port + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env, { waitUntil() {} });
+    }), env, { waitUntil(p) { pending.push(Promise.resolve(p)); } });
+    await Promise.all(pending);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -238,9 +240,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.11' };
+    const pending2 = [];
     const r = await W.fetch(new Request('http://127.0.0.1:' + port2 + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env2, { waitUntil() {} });
+    }), env2, { waitUntil(p) { pending2.push(Promise.resolve(p)); } });
+    await Promise.all(pending2);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -318,9 +322,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.12' };
+    const pending3 = [];
     const r = await W3.fetch(new Request('http://127.0.0.1:' + port3 + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env3, { waitUntil() {} });
+    }), env3, { waitUntil(p) { pending3.push(Promise.resolve(p)); } });
+    await Promise.all(pending3);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -394,7 +400,12 @@ async function signStripe(secret, payload) {
   assert(salesHtml.includes('Paid') && salesHtml.includes('Owed') && salesHtml.includes('Pending'), 'rep screen missing commission totals');
   assert(salesHtml.includes('Send an agreement'), 'rep screen missing the send form');
   assert(salesHtml.includes('name="customer_name"') && salesHtml.includes('name="customer_email"') && salesHtml.includes('name="plan_key"'), 'rep send form is missing required fields');
-  assert(salesHtml.indexOf('name="plan_key"') < salesHtml.indexOf('name="customer_name"'), 'rep agreement dropdown is not above the text boxes');
+  assert(salesHtml.indexOf('name="contact_id"') < salesHtml.indexOf('name="plan_key"') && salesHtml.indexOf('name="plan_key"') < salesHtml.indexOf('name="customer_name"'), 'rep existing customer select is not above the agreement dropdown');
+  db3.prepare(`INSERT INTO contacts (name, company, email, owner_email, created_at, updated_at) VALUES ('Hidden Customer', 'Other Rep Co', 'hidden-customer@example.com', 'blair@example.com', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`).run();
+  db3.prepare(`INSERT INTO contacts (name, company, email, phone, social, owner_email, created_at, updated_at) VALUES ('Visible Customer', 'Visible Co', 'visible-customer@example.com', '555-0100', '@visible', 'alex@example.com', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')`).run();
+  const salesAfterContacts = await (await fetch(base3 + '/admin/deals', { headers: { cookie: repCookie } })).text();
+  assert(salesAfterContacts.includes('Visible Customer') && salesAfterContacts.includes('data-agr-contacts') && salesAfterContacts.includes('555-0100'), 'rep send form missing an allowed customer');
+  assert(!salesAfterContacts.includes('Hidden Customer') && !salesAfterContacts.includes('hidden-customer@example.com'), 'rep send form showed a customer assigned to someone else');
   assert(salesHtml.includes('Vendor Creator Agreement') && salesHtml.includes('name="creator_name"') && salesHtml.includes('name="social_handle"') && salesHtml.includes('name="creator_phone"'), 'rep send form missing Vendor Creator Agreement fields');
   assert(salesHtml.includes('Your agreements'), 'rep screen missing agreement status list');
   assert(salesHtml.includes('href="/admin/deals?tab=password"') && !salesHtml.includes('id="agr-tab-password"'), 'rep screen navigation missing change password');
@@ -525,7 +536,7 @@ async function signStripe(secret, payload) {
   assert(ownerSalesHtml.includes('Paid') && ownerSalesHtml.includes('Owed') && ownerSalesHtml.includes('Pending'), 'owner sales screen missing commission totals');
   assert(ownerSalesHtml.includes('Send an agreement') && ownerSalesHtml.includes('name="from" value="sales"'), 'owner sales screen missing the send form');
   assert(ownerSalesHtml.includes('name="customer_name"') && ownerSalesHtml.includes('name="customer_email"') && ownerSalesHtml.includes('name="plan_key"'), 'owner sales form is missing required fields');
-  assert(ownerSalesHtml.indexOf('name="plan_key"') < ownerSalesHtml.indexOf('name="customer_name"'), 'owner agreement dropdown is not above the text boxes');
+  assert(ownerSalesHtml.indexOf('name="contact_id"') < ownerSalesHtml.indexOf('name="plan_key"') && ownerSalesHtml.indexOf('name="plan_key"') < ownerSalesHtml.indexOf('name="customer_name"'), 'owner existing customer select is not above the agreement dropdown');
   assert(ownerSalesHtml.includes('Vendor Creator Agreement') && ownerSalesHtml.includes('Creator legal name') && ownerSalesHtml.includes('Company / Social Media Brand name'), 'owner sales form missing Vendor Creator Agreement fields');
   assert(ownerSalesHtml.includes('Your agreements'), 'owner sales screen missing agreement status list');
   assert(ownerSalesHtml.includes('>Transactions</a>') && ownerSalesHtml.includes('href="/admin/sales?tab=commission-rate"'), 'owner sales screen missing Transactions or Commission Rate tabs');
@@ -533,7 +544,8 @@ async function signStripe(secret, payload) {
   assert(!ownerSalesHtml.includes('value="premier"'), 'owner sales form added Premier before it was requested');
   assert(ownerSalesHtml.includes('>Users<') && ownerSalesHtml.includes('Setup guide') && ownerSalesHtml.includes('>CRM<'), 'owner sales screen lost owner navigation');
   assert(!ownerSalesHtml.includes('Commission by Sales Representative'), 'owner sales screen showed the all-reps summary');
-  assert(!ownerSalesHtml.includes('Casey Ng') && !ownerSalesHtml.includes('Drew Poe'), 'owner sales screen listed another rep deal');
+  const ownerSalesDeals = ownerSalesHtml.slice(ownerSalesHtml.indexOf('Your agreements'));
+  assert(!ownerSalesDeals.includes('Casey Ng') && !ownerSalesDeals.includes('Drew Poe'), 'owner sales screen listed another rep deal');
   const ownerSalesBody = (ownerSalesHtml.match(/<div class="agr-rep agr-sales"[\s\S]*<\/div>\s*<\/div>/) || [''])[0];
   assert(ownerSalesBody.includes('Sales') && !ownerSalesBody.includes('\u2014'), 'owner sales screen contains an em dash');
   const ownerSend = await fetch(base3 + '/admin/deals/new', {
@@ -548,7 +560,8 @@ async function signStripe(secret, payload) {
   assert(ownerDeal && ownerDeal.rep_email === 'matt@sbridgemedia.com', 'owner deal was not attributed to the owner');
   const ownerAfter = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerAfter.includes('Morgan Lee'), 'owner sales screen did not list the owner agreement');
-  assert(!ownerAfter.includes('Casey Ng') && !ownerAfter.includes('Drew Poe'), 'owner sales screen listed another rep deal after send');
+  const ownerAfterDeals = ownerAfter.slice(ownerAfter.indexOf('Your agreements'));
+  assert(!ownerAfterDeals.includes('Casey Ng') && !ownerAfterDeals.includes('Drew Poe'), 'owner sales screen listed another rep deal after send');
   const ownerDealPage = await (await fetch(base3 + '/admin/deals/' + ownerDeal.id, { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerDealPage.includes('href="/admin/sales"') && ownerDealPage.includes('Back to sales'), 'owner deal page missing the sales return link');
   const repSalesHop = await fetch(base3 + '/admin/sales', { headers: { cookie: newCookie }, redirect: 'manual' });
@@ -706,9 +719,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.13' };
+    const pending4 = [];
     const r = await W4.fetch(new Request('http://127.0.0.1:' + port4 + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env4, { waitUntil() {} });
+    }), env4, { waitUntil(p) { pending4.push(Promise.resolve(p)); } });
+    await Promise.all(pending4);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -779,9 +794,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.14' };
+    const pending5 = [];
     const r = await W5.fetch(new Request('http://127.0.0.1:' + port5 + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env5, { waitUntil() {} });
+    }), env5, { waitUntil(p) { pending5.push(Promise.resolve(p)); } });
+    await Promise.all(pending5);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -805,7 +822,7 @@ async function signStripe(secret, payload) {
     redirect: 'manual',
   });
   assert(send5.status === 303, 'failed mail should still save the deal');
-  assert(String(send5.headers.get('location') || '').includes('email%20did%20not%20send') || decodeURIComponent(send5.headers.get('location') || '').includes('email did not send'), 'failed mail message missing');
+  assert(decodeURIComponent(send5.headers.get('location') || '').includes('Copy the signing link'), 'saved send did not tell the sender to copy the signing link');
   const deal5 = db5.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('nomail@example.com');
   assert(deal5, 'deal was not saved after mail failure');
   const failPage = await (await fetch(base5 + '/admin/deals/' + deal5.id, { headers: { cookie: cookie5 } })).text();
@@ -855,9 +872,11 @@ async function signStripe(secret, payload) {
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.16' };
+    const pending6 = [];
     const r = await W6.fetch(new Request('http://127.0.0.1:' + port6 + req.url, {
       method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
-    }), env6, { waitUntil() {} });
+    }), env6, { waitUntil(p) { pending6.push(Promise.resolve(p)); } });
+    await Promise.all(pending6);
     const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
     const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
     if (cookies.length) h['set-cookie'] = cookies;
@@ -876,6 +895,7 @@ async function signStripe(secret, payload) {
   const cookie6 = (login6.headers.getSetCookie ? login6.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
   const form6 = await (await fetch(base6 + '/admin/deals/new', { headers: { cookie: cookie6 } })).text();
   assert(form6.includes('After sending, copy the signing link and share it.'), 'send form still says the customer receives the signing link by email');
+  assert(form6.indexOf('name="contact_id"') < form6.indexOf('name="plan_key"'), 'send agreement page existing customer select is not at the top');
   assert(!form6.includes('The customer receives a signing link by email'), 'old send form helper text is still present');
   const dupSend = await fetch(base6 + '/admin/deals/new', {
     method: 'POST',
@@ -884,6 +904,15 @@ async function signStripe(secret, payload) {
     redirect: 'manual',
   });
   assert(dupSend.status === 303, 'duplicate contact email crashed the send: ' + dupSend.status);
+  const dupAgain = await fetch(base6 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base6, cookie: cookie6 },
+    body: 'plan_key=vendor&creator_name=adamCreator&brand_name=adam_Creator&social_handle=adamCreator&creator_email=adam%40sbridgemedia.com&creator_phone=19083435744',
+    redirect: 'manual',
+  });
+  const dupCount = db6.prepare('SELECT COUNT(*) AS n FROM agreement_deals WHERE customer_email = ? AND plan_key = ?').get('adam@sbridgemedia.com', 'vendor');
+  assert(dupAgain.status === 303 && dupCount && dupCount.n === 1, 'repeat send created a second deal for the same customer and plan');
+  assert(form6.includes('data-agr-send'), 'send form missing the Send agreement button guard');
   const dupDeal = db6.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('adam@sbridgemedia.com');
   assert(dupDeal && dupDeal.contact_id, 'duplicate contact email did not save the deal');
   assert(emails6.some((msg) => String(msg.to).includes('adam@sbridgemedia.com')), 'allowed destination adam@ did not receive mail');
@@ -895,7 +924,7 @@ async function signStripe(secret, payload) {
     redirect: 'manual',
   });
   assert(otherSend.status === 303, 'customer email failure crashed the send: ' + otherSend.status);
-  assert(decodeURIComponent(otherSend.headers.get('location') || '').includes('email did not send'), 'customer email failure did not ask the sender to copy the link');
+  assert(decodeURIComponent(otherSend.headers.get('location') || '').includes('Copy the signing link'), 'customer email failure did not ask the sender to copy the link');
   const otherDeal = db6.prepare('SELECT id FROM agreement_deals WHERE customer_email = ?').get('casey@example.com');
   const sales6 = await (await fetch(base6 + '/admin/sales', { headers: { cookie: cookie6 } })).text();
   assert(otherDeal && sales6.includes('data-copy="sign-link-' + otherDeal.id + '"'), 'failed customer email did not leave a copyable signing link');
