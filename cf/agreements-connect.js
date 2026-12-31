@@ -67,11 +67,13 @@ async function agrRefreshConnect(env, email) {
 async function agrPayoutPanel(env, who) {
   const fresh = await agrRefreshConnect(env, who.email);
   const ready = fresh.status === 'ready';
-  return `<section class="agr-note" aria-labelledby="agr-payout-title">
+  return `<section class="agr-block" aria-labelledby="agr-payout-title">
     <h2 id="agr-payout-title">Payouts</h2>
+    <div class="agr-block-body">
     <p>Status: <strong>${agrEsc(agrPayoutLabel(fresh.status))}</strong>. Stripe collects identity, bank, and tax details.</p>
     <form method="post" action="/admin/payouts/setup"><button class="agr-btn" type="submit">Set up payouts</button></form>
     ${ready ? `<p><a class="agr-btn sec" href="/admin/payouts/dashboard">Open Stripe Express dashboard</a></p>` : ''}
+    </div>
   </section>`;
 }
 
@@ -231,7 +233,7 @@ async function agrCommissionPayButtons(env, rows) {
   for (const row of rows.filter((item) => item.status === 'owed')) {
     const rep = await agrConnectUser(env, row.rep_email);
     const ready = rep && rep.stripe_payout_status === 'ready' && rep.stripe_connect_account_id;
-    bits.push(`<form method="post" action="/admin/commissions/stripe-pay"><input type="hidden" name="id" value="${row.id}"><button class="agr-btn" type="submit"${ready ? '' : ' disabled'}>Pay via Stripe</button> <span>${agrEsc(row.rep_email)} · ${agrEsc(agrMoney(row.amount_cents))}</span></form>`);
+    bits.push(`<form method="post" action="/admin/commissions/stripe-pay"><input type="hidden" name="id" value="${row.id}"><button class="agr-btn" type="submit"${ready ? '' : ' disabled'}>Pay via Stripe</button> <span>${agrEsc(row.rep_email)}, ${agrEsc(agrMoney(row.amount_cents))}</span></form>`);
   }
-  return bits.length ? `<h2>Pay via Stripe</h2><p class="agr-lead">Pay via Stripe is available when that sales representative’s payout account is Ready. Manual mark paid stays available for Zelle or ACH.</p>${bits.join('')}` : '';
+  return bits.length ? `<section class="agr-block"><h2>Pay via Stripe</h2><div class="agr-block-body"><p class="agr-lead">Pay via Stripe is available when that sales representative's payout account is Ready. Manual mark paid stays available for Zelle or ACH.</p>${bits.join('')}</div></section>` : '';
 }

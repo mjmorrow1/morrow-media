@@ -202,8 +202,8 @@ const AGR_CSS = `
 .agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid #143028;background:#F0D24A;color:#143028;text-decoration:none;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .agr-actions a:hover,.agr-actions button:hover,.agr-btn:hover{background:#D4B63A;color:#143028;border-color:#143028}
 .agr-actions a.sec,.agr-btn.sec{background:#fff;color:#143028;border:1px solid #143028}
-.agr-actions a.sec:hover,.agr-btn.sec:hover{background:#f3f1ea;color:#143028}
-.agr-btn:disabled,.agr-btn.sec:disabled{background:#eceae4;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
+.agr-actions a.sec:hover,.agr-btn.sec:hover{background:#e7ece9;color:#143028}
+.agr-btn:disabled,.agr-btn.sec:disabled{background:#e6e8ea;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
 .agr-btn.danger,.agr-reject{background:#a32020;color:#fff;border-color:#a32020}
 .agr-btn.danger:hover,.agr-reject:hover{background:#7e1818;color:#fff;border-color:#7e1818}
 .agr-focus .agr-btn:focus-visible,.agr-focus .agr-actions a:focus-visible{outline:3px solid #143028;outline-offset:2px}
@@ -211,22 +211,22 @@ const AGR_CSS = `
 .agr-sign .header-cta,.agr-sign #agr-next,.agr-sign #agr-adopt-btn{background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg);border-radius:999px}
 .agr-sign .header-cta:hover,.agr-sign #agr-next:hover,.agr-sign #agr-adopt-btn:hover{background:var(--header-cta-hover);color:var(--header-cta-ink);border-color:var(--header-cta-hover-border)}
 .agr-focus .agr-sign .header-cta:focus-visible,.agr-focus .agr-sign #agr-next:focus-visible,.agr-focus .agr-sign #agr-adopt-btn:focus-visible{outline:2px solid var(--header-cta-ink);outline-offset:3px}
-.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled,.agr-sign #agr-finish:disabled{opacity:1;background:#eceae4;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
+.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled,.agr-sign #agr-finish:disabled{opacity:1;background:#e6e8ea;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
 .agr-sign #agr-count.ready{color:#176b3a;font-weight:600}
 .agr-sign #agr-finish.ready{background:#176b3a;color:#fff;border-color:#176b3a;opacity:1}
 .agr-sign #agr-finish.signing:disabled{opacity:1;background:#176b3a;color:#fff;border-color:#176b3a;cursor:wait}
 .agr-signing{margin-top:10px}
 .agr-signing[hidden]{display:none}
-.agr-signing-bar{height:8px;border-radius:999px;background:#d7d1c6;border:1px solid #b7b1a6;overflow:hidden}
+.agr-signing-bar{height:10px;border-radius:999px;background:#d5ddd8;border:1px solid #8aa094;overflow:hidden}
 .agr-signing-bar::before{content:"";display:block;height:100%;width:42%;border-radius:999px;background:#176b3a;animation:agr-signing-slide 1.1s linear infinite}
 .agr-signing p{margin:8px 0 0;color:var(--ink);font:400 14px/1.4 var(--sans)}
 @keyframes agr-signing-slide{from{transform:translateX(-10%)}to{transform:translateX(250%)}}
-.agr-form{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;max-width:720px}
+.agr-form{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;max-width:1080px}
 .agr-form .wide{grid-column:1/-1}
 .agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
 .agr-fields[hidden]{display:none}
 .agr-fields .wide{grid-column:1/-1}
-.agr-form input,.agr-form textarea,.agr-form select,.agr-sign input,.agr-sign textarea,.agr-field-tools input,.agr-field-tools select,.agr-field-props input,.agr-field-props select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #3f3c38;border-radius:8px;background:#fff;color:#0d0d0c}
+.agr-form input,.agr-form textarea,.agr-form select,.agr-sign input,.agr-sign textarea,.agr-field-tools input,.agr-field-tools select,.agr-field-props input,.agr-field-props select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:2px solid #8a8680;border-radius:8px;background:#fff;color:#0d0d0c}
 .agr-form label span,.agr-sign label span,.agr-field-tools label,.agr-field-props label{color:#0d0d0c;font-weight:600}
 .agr-sales h2,.agr-form h2,.agr-sign h2,.agr-note h2{color:#0d0d0c;font-weight:650}
 .agr-note{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -274,9 +274,9 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-more-menu a,.agr-more-menu button,.agr-more-menu span{font:500 13px/1.2 var(--sans);background:none;border:0;text-align:left;padding:6px;color:#0d0d0c}
 .agr-final-bar{display:flex;gap:12px;align-items:center;justify-content:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
 .agr-final-bar p{margin:0;font:400 13px/1.4 var(--sans);color:#3d4a40}
-.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:1px solid #8a8680;background:#eceae4;color:#3f3c38;font:600 12px/1 var(--sans);text-decoration:none}
+.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:1px solid #8a8680;background:#e6e8ea;color:#3f3c38;font:600 12px/1 var(--sans);text-decoration:none}
 .agr-final-dl.on{background:#176b3a;color:#fff;border-color:#176b3a}
-.agr-final-dl:disabled{opacity:1;cursor:not-allowed;background:#eceae4;color:#3f3c38}
+.agr-final-dl:disabled{opacity:1;cursor:not-allowed;background:#e6e8ea;color:#3f3c38}
 .agr-sign.agr-recip{max-width:none;padding:16px 16px 96px;background:transparent}
 .agr-side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;border-right:1px solid #e6e6e6;padding:16px;overflow:auto;z-index:7}
 .agr-side[hidden]{display:none}
@@ -287,19 +287,21 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-page-block{max-width:816px;margin:0 auto 22px}
 .agr-page-label{margin:0 0 6px;color:#5c5852;font:500 12px/1.3 var(--sans)}
 .agr-pdf-page{position:relative;margin:0;background:#fff;border:1px solid #e4e4e4;width:100%}
-.agr-pdf-page img,.agr-pdf-page canvas{display:block;width:100%;height:auto}
+.agr-pdf-page>img,.agr-pdf-page>canvas{display:block;width:100%;height:auto}
+.agr-pdf-page>canvas[hidden]{display:none}
 .agr-pdf-tags{position:absolute;inset:0}
 .agr-doc-tag,.agr-doc-field{position:absolute;margin:0;min-height:0;padding:0 2px;box-sizing:border-box;overflow:hidden}
+.agr-doc-ink,.agr-doc-date,.agr-doc-text{overflow:visible}
 .agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#F0D24A;color:#143028;border:2px solid #143028;font:600 11px/1.1 var(--sans);cursor:pointer;overflow:visible}
 .agr-doc-tag[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
 .agr-doc-tag[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
 .agr-doc-tag.current{outline:3px solid #143028;outline-offset:2px;z-index:2}
 .agr-doc-tag.current::after{content:"";position:absolute;left:-14px;top:50%;margin-top:-7px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:10px solid #F0D24A;filter:drop-shadow(-1px 0 0 #143028)}
 .agr-doc-tag.done{background:#e5f4ea;border-color:#176b3a;color:#143028}
-.agr-doc-tag.done img,.agr-doc-ink img{width:100%;height:100%;object-fit:contain}
+.agr-doc-tag.done img,.agr-doc-ink img{width:100%;height:100%;object-fit:contain;object-position:left bottom}
 .agr-doc-wait{background:#ececec;border:1px dashed #6d6a64;color:#3f3c38}
-.agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 11px/1.1 var(--sans)}
-.agr-doc-text.cover{background:#fff}
+.agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 12px/1.1 var(--sans);white-space:nowrap;overflow:visible}
+.agr-doc-text.cover{background:#fff;box-shadow:0 0 0 3px #fff}
 .agr-avatar span[aria-hidden="true"]{color:#fff;font:600 11px/1 var(--sans)}
 .agr-final-bar p{font-size:14px}
 .agr-sign.agr-recip{padding-bottom:120px}
@@ -315,20 +317,21 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-field-box{position:absolute;border:2px solid #143028;background:#F0D24A;color:#143028;font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden}
 .agr-field-box[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
 .agr-field-box[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
-.agr-field-box[data-role="sender"]{background:#eceae4;border-color:#3f3c38;color:#0d0d0c}
+.agr-field-box[data-role="sender"]{background:#e7ece9;border-color:#3f3c38;color:#0d0d0c}
 .agr-field-box.selected{outline:3px solid #0d0d0c;outline-offset:2px}
 .agr-drag{cursor:grab;margin-right:4px}
 .agr-resize{position:absolute;right:0;bottom:0;width:10px;height:10px;background:#fff;border:1px solid #0d0d0c;cursor:nwse-resize}
 .agr-field-props{border:1px solid var(--line);background:#fff;padding:12px;margin:0 0 12px;display:grid;gap:8px;max-width:420px}
 .agr-field-props[hidden]{display:none}
-.agr-stepper{display:flex;gap:12px;flex-wrap:wrap;list-style:none;padding:0;margin:0 0 16px}
-.agr-stepper li{color:#8a8680;font:500 13px/1.3 var(--sans)}
-.agr-stepper li.done{color:#176b3a}
-.agr-stepper li.current{color:#176b3a;font-weight:700}
-.agr-stepper li.done::before{content:"Done: "}
-.agr-stepper li.current{color:#143028;background:#F0D24A;padding:4px 8px;border-radius:6px}
-.agr-stepper li.current::before{content:"Current: "}
-.agr-var{background:#fbf2a1}
+.agr-stepper{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0}
+.agr-stepper li{display:flex;align-items:center;gap:8px;padding:8px 12px;border:2px solid #8a8680;background:#fff;color:#143028;font:650 14px/1.2 var(--sans)}
+.agr-stepper li span{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:2px solid #8a8680;border-radius:999px;background:#fff;color:#143028;font:700 12px/1 var(--sans)}
+.agr-stepper li.done{background:#176b3a;border-color:#176b3a;color:#fff}
+.agr-stepper li.done span{background:#fff;border-color:#fff;color:#176b3a}
+.agr-stepper li.current{background:#F0D24A;border-color:#143028;color:#143028}
+.agr-stepper li.current span{background:#143028;border-color:#143028;color:#fff}
+.agr-var{display:inline-block;margin-left:8px;padding:1px 7px;background:#fff;color:#143028;font:700 13px/1.3 var(--sans)}
+.agr-block>h2 .agr-var{background:#fff;color:#143028}
 .agr-approve{background:#176b3a;color:#fff;border-color:#176b3a}
 .agr-approve:hover{background:#11552e;color:#fff}
 .agr-reject{background:#a32020;color:#fff;border-color:#a32020}
@@ -364,7 +367,7 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-plan-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 8px}
 .agr-plan-card{background:#111110;color:#f7f5f1;border-radius:16px;padding:22px 20px 18px;min-width:0}
 .agr-plan-card h3{font:600 22px/1.25 var(--sans);margin:0 0 12px;color:#fff}
-.agr-plan-price{margin:0 0 6px;color:#f4f1ea;font:400 15px/1.3 var(--sans)}
+.agr-plan-price{margin:0 0 6px;color:#f7f5f1;font:400 15px/1.3 var(--sans)}
 .agr-plan-amount{color:#f0c14b;font:600 28px/1.1 var(--sans);letter-spacing:-.03em}
 .agr-plan-commission{margin:0 0 14px;color:#f7f5f1;font:400 14px/1.45 var(--sans)}
 .agr-plan-commission strong{color:#f0c14b;font-weight:600}
@@ -386,6 +389,64 @@ body:has(.agr-recip-head){background:#F5F5F5}
 }
 
 @media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow-x:auto}.agr-deals,.agr-deals tbody,.agr-deals tr,.agr-deals td{display:block;width:100%}.agr-deals thead{display:none}.agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-deals td{border:0;padding:3px 0}.agr-deals td:before{content:attr(data-label);display:block;font:600 12px/1.4 var(--sans);color:#0d0d0c}.agr-totals{display:table;overflow:visible}.agr-totals td{font-size:22px}.agr-rep .agr-deals,.agr-rep .agr-deals tbody,.agr-rep .agr-deals tr,.agr-rep .agr-deals td{display:block;width:100%}.agr-rep .agr-deals thead{display:none}.agr-rep .agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-rep .agr-deals td{border:0;padding:3px 0}.agr-rep .agr-deals td:before{content:attr(data-label);display:block;font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
+
+body:has(.agr-admin){background:#f3f4f6}
+.agr-admin{color:#14201c}
+.agr-admin h1{color:#143028;font-weight:700}
+.agr-admin .agr-lead,.agr-admin p{color:#24302c}
+.agr-admin .agr-plan-card p,.agr-admin .agr-plan-price,.agr-admin .agr-plan-commission{color:#f7f5f1}
+.agr-admin label span,.agr-admin .agr-field-tools label,.agr-admin .agr-field-props label{display:block;margin:0 0 6px;color:#143028;font:650 15px/1.35 var(--sans);letter-spacing:0;text-transform:none}
+.agr-admin .agr-form{max-width:1080px}
+.agr-admin input:not([type=checkbox]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=button]),.agr-admin textarea,.agr-admin select,.agr-admin .agr-form input:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form textarea,.agr-admin .agr-form select,.agr-admin .agr-field-tools input:not([type=checkbox]),.agr-admin .agr-field-tools select,.agr-admin .agr-field-props input:not([type=checkbox]),.agr-admin .agr-field-props select{background:#fff;border:2px solid #8a8680;color:#14201c}
+.agr-admin input:focus-visible,.agr-admin textarea:focus-visible,.agr-admin select:focus-visible{outline:3px solid #143028;outline-offset:2px}
+.agr-send-btn{min-height:52px;padding:14px 28px;font-size:16px;letter-spacing:.04em}
+.agr-admin .agr-form input.agr-missing:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form select.agr-missing,.agr-admin .agr-form textarea.agr-missing,.agr-admin input.agr-missing,.agr-admin select.agr-missing,.agr-admin textarea.agr-missing{background:#fff4b8;border-color:#8a6d00}
+.agr-admin .agr-form input.agr-filled:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form select.agr-filled,.agr-admin .agr-form textarea.agr-filled,.agr-admin input.agr-filled,.agr-admin select.agr-filled,.agr-admin textarea.agr-filled{background:#e5f4ea;border-color:#176b3a}
+.agr-send-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.agr-send-grid .agr-block{margin:0}
+.agr-admin .agr-form input[type=checkbox],.agr-admin .agr-field-tools input[type=checkbox],.agr-admin .agr-field-props input[type=checkbox],.agr-check input{width:18px;height:18px;min-width:18px;margin:0;padding:0;accent-color:#143028;flex:none}
+.agr-admin .agr-form label:has(> input[type=checkbox]),.agr-admin .agr-field-tools label:has(> input[type=checkbox]),.agr-admin .agr-field-props label:has(> input[type=checkbox]),.agr-check{display:flex;align-items:flex-start;gap:8px;width:auto;max-width:42rem}
+.agr-block{margin:0 0 22px;background:#fff;border:1px solid #cfd5d2}
+.agr-block>h2,.agr-block>h1{margin:0;padding:12px 16px;background:#143028;color:#fff;font:650 18px/1.3 var(--sans)}
+.agr-block-body{padding:16px}
+.agr-block .agr-form{max-width:none}
+.agr-admin .agr-table{background:#fff}
+.agr-admin .agr-table th{background:#143028;color:#fff;letter-spacing:0;text-transform:none;font:650 13px/1.3 var(--sans)}
+.agr-admin dt{font:650 14px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:#143028}
+.agr-admin label span{letter-spacing:0;text-transform:none}
+.agr-status{display:inline-block;padding:3px 8px;font:650 13px/1.3 var(--sans);background:#e7ece9;color:#143028}
+.agr-status.signed,.agr-status.paid{background:#176b3a;color:#fff}
+.agr-status.pending,.agr-status.viewed,.agr-status.sent{background:#F0D24A;color:#143028}
+.agr-status.void,.agr-status.rejected{background:#a32020;color:#fff}
+.agr-totals td{background:#fff}
+.agr-sign-stage{display:grid;gap:16px;max-width:920px;margin:0 auto}
+.agr-consent,.agr-adopt,.agr-doc-stage{background:#fff;border:1px solid #cfd5d2}
+.agr-consent>h2,.agr-adopt>h2,.agr-doc-stage>h2{margin:0;padding:12px 16px;background:#143028;color:#fff;font:650 18px/1.3 var(--sans)}
+.agr-consent-body,.agr-adopt-body,.agr-doc-stage-body{padding:16px}
+.agr-adopt .agr-preview{background:#fff;border:1.5px solid #143028;color:#143028;min-height:72px}
+.agr-legend{display:flex;flex-wrap:wrap;gap:8px 14px;list-style:none;margin:0 0 14px;padding:0}
+.agr-legend li{display:flex;align-items:center;gap:6px;color:#14201c;font:600 13px/1.3 var(--sans)}
+.agr-swatch{width:16px;height:16px;border:2px solid #143028;background:#F0D24A;display:inline-block}
+.agr-swatch.matt{background:#d6e4ff;border-color:#1d4fbf}
+.agr-swatch.adam{background:#eadcff;border-color:#6b3fbf}
+.agr-swatch.done{background:#e5f4ea;border-color:#176b3a}
+.agr-swatch.wait{background:#ececec;border-style:dashed;border-color:#6d6a64}
+.agr-guide{background:#143028;border:0;color:#fff}
+.agr-guide .agr-check span,.agr-guide #agr-count,.agr-guide .agr-signing p{color:#fff}
+.agr-guide #agr-count.ready{color:#b7f0c8}
+.agr-sign .agr-guide #agr-next,.agr-sign #agr-adopt-btn{min-height:46px;padding:12px 18px;font-size:14px}
+.agr-sign label span{display:block;margin:0 0 6px;color:#143028;font:650 14px/1.3 var(--sans);letter-spacing:0;text-transform:none}
+.agr-sign .agr-check span{display:inline;margin:0;font:400 15px/1.45 var(--sans);color:#14201c}
+.agr-sign input:not([type=checkbox]):not([type=hidden]),.agr-sign textarea{border:2px solid #8a8680;background:#fff}
+.agr-sign input:focus-visible,.agr-sign textarea:focus-visible{outline:3px solid #143028;outline-offset:2px}
+.agr-sign input.agr-missing{background:#fff4b8;border-color:#8a6d00}
+.agr-sign input.agr-filled{background:#e5f4ea;border-color:#176b3a}
+.agr-focus .agr-sign #agr-finish:focus-visible,.agr-focus .agr-sign #agr-finish:focus{outline:3px solid #F0D24A;outline-offset:2px}
+.agr-doc-tag.done{background:#e5f4ea;border-color:#176b3a}
+.agr-recip{background:#f3f4f6}
+body:has(.agr-recip){background:#f3f4f6}
+@media (max-width:900px){.agr-send-grid{grid-template-columns:1fr}}
+@media (max-width:720px){.agr-admin .agr-form,.agr-form,.agr-fields{grid-template-columns:1fr;max-width:none}.agr-block-body,.agr-consent-body,.agr-adopt-body,.agr-doc-stage-body{padding:12px}}
 `;
 
 const AGR_JS = `
@@ -420,17 +481,39 @@ const AGR_JS = `
     var typed = initialsInput ? String(initialsInput.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '') : '';
     return typed || initialsFromName(nameInput ? nameInput.value : '');
   }
+  function cropCanvas(canvas){
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var minX = w, minY = h, maxX = -1, maxY = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = (y * w + x) * 4;
+      if (data[i + 3] > 20 && (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245)) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+    if (maxX < minX) return canvas.toDataURL('image/png');
+    minX = Math.max(0, minX - 3); minY = Math.max(0, minY - 3);
+    maxX = Math.min(w - 1, maxX + 3); maxY = Math.min(h - 1, maxY + 3);
+    var cw = maxX - minX + 1, ch = maxY - minY + 1;
+    var out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    out.getContext('2d').drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+    return out.toDataURL('image/png');
+  }
   function scriptPng(text, width, height, size){
     var canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
+    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
     ctx.font = '600 ' + size + 'px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(text || ''), 16, height / 2);
-    return canvas.toDataURL('image/png');
+    return cropCanvas(canvas);
   }
   function bindPad(pad, onDone){
     if (!pad) return;
@@ -444,7 +527,7 @@ const AGR_JS = `
     function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
     function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
     function end(){ if (!drawing) return; drawing = false; onDone(pad.toDataURL('image/png')); }
-    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
     pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
   }
@@ -515,7 +598,7 @@ const AGR_JS = `
     var initials = currentInitials();
     if (name.length < 2) { if (nameInput) nameInput.focus(); return; }
     if (initials.length < 2) { if (initialsInput) initialsInput.focus(); return; }
-    var signPng = drawnSign || scriptPng(name, 640, 160, 48);
+    var signPng = drawnSign || scriptPng(name, 640, 160, 72);
     var initPng = drawnInit || scriptPng(initials, 320, 120, 48);
     if (signatureField) signatureField.value = signPng;
     if (initialsImageField) initialsImageField.value = initPng;
@@ -526,8 +609,8 @@ const AGR_JS = `
     var first = nextOpen();
     if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); first.focus(); }
   }
-  bindPad(signPad, function(png){ drawnSign = png; refreshPreview(); });
-  bindPad(initPad, function(png){ drawnInit = png; refreshPreview(); });
+  bindPad(signPad, function(png){ drawnSign = cropCanvas(signPad); refreshPreview(); });
+  bindPad(initPad, function(png){ drawnInit = cropCanvas(initPad); refreshPreview(); });
   var drawSign = document.getElementById('agr-draw-sign');
   var drawInit = document.getElementById('agr-draw-init');
   if (drawSign && signPad) drawSign.addEventListener('click', function(){ signPad.hidden = false; var wrap = document.getElementById('agr-clear-wrap'); if (wrap) wrap.hidden = false; signPad.focus(); });
@@ -568,6 +651,8 @@ const AGR_JS = `
     if (box) box.hidden = false;
     var status = document.getElementById('agr-signing-status');
     if (status) status.textContent = 'Saving your signed agreement, this can take a few seconds.';
+    e.preventDefault();
+    setTimeout(function(){ form.submit(); }, 400);
   });
   refresh();
   if (nameInput) nameInput.focus();
@@ -833,16 +918,38 @@ const AGR_JS = `
     tag.scrollIntoView({ block: 'center', behavior: 'smooth' });
     tag.focus();
   });
+  function cropCanvas(canvas){
+    var ctx = canvas.getContext('2d');
+    var w = canvas.width, h = canvas.height;
+    var data = ctx.getImageData(0, 0, w, h).data;
+    var minX = w, minY = h, maxX = -1, maxY = -1;
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var i = (y * w + x) * 4;
+      if (data[i + 3] > 20 && (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245)) {
+        if (x < minX) minX = x;
+        if (y < minY) minY = y;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+    if (maxX < minX) return canvas.toDataURL('image/png');
+    minX = Math.max(0, minX - 3); minY = Math.max(0, minY - 3);
+    maxX = Math.min(w - 1, maxX + 3); maxY = Math.min(h - 1, maxY + 3);
+    var cw = maxX - minX + 1, ch = maxY - minY + 1;
+    var out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    out.getContext('2d').drawImage(canvas, minX, minY, cw, ch, 0, 0, cw, ch);
+    return out.toDataURL('image/png');
+  }
   function scriptPng(text, width, height){
     var canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, width, height);
+    ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
-    ctx.font = '600 42px "Times New Roman", serif';
-    ctx.fillText(String(text || ''), 12, height / 2 + 8);
-    return canvas.toDataURL('image/png');
+    ctx.font = '600 72px "Segoe Script", "Snell Roundhand", "Times New Roman", serif';
+    ctx.fillText(String(text || ''), 16, height / 2 + 18);
+    return cropCanvas(canvas);
   }
   var drawnSign = '';
   var drawnInit = '';
@@ -855,15 +962,15 @@ const AGR_JS = `
       var src = e.touches && e.touches[0] ? e.touches[0] : e;
       return { x: (src.clientX - r.left) * (pad.width / r.width), y: (src.clientY - r.top) * (pad.height / r.height) };
     }
-    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#0d0d0c'; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     function start(e){ drawing = true; var p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); e.preventDefault(); }
     function move(e){ if (!drawing) return; var p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); e.preventDefault(); }
     function end(){ if (!drawing) return; drawing = false; onDone(pad.toDataURL('image/png')); }
     pad.addEventListener('mousedown', start); pad.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
     pad.addEventListener('touchstart', start, {passive:false}); pad.addEventListener('touchmove', move, {passive:false}); pad.addEventListener('touchend', end);
   }
-  bindPad(document.getElementById('agr-pad'), function(png){ drawnSign = png; });
-  bindPad(document.getElementById('agr-init-pad'), function(png){ drawnInit = png; });
+  bindPad(document.getElementById('agr-pad'), function(){ drawnSign = cropCanvas(document.getElementById('agr-pad')); });
+  bindPad(document.getElementById('agr-init-pad'), function(){ drawnInit = cropCanvas(document.getElementById('agr-init-pad')); });
   var drawSign = document.getElementById('agr-draw-sign');
   var drawInit = document.getElementById('agr-draw-init');
   if (drawSign) drawSign.addEventListener('click', function(){ var pad = document.getElementById('agr-pad'); if (pad) pad.hidden = false; });
@@ -892,6 +999,8 @@ const AGR_JS = `
     if (finish) { finish.disabled = true; finish.classList.add('ready', 'signing'); finish.textContent = 'Signing...'; finish.setAttribute('aria-busy', 'true'); }
     var box = document.getElementById('agr-signing');
     if (box) box.hidden = false;
+    e.preventDefault();
+    setTimeout(function(){ form.submit(); }, 400);
   });
   refresh();
 })();
@@ -1110,6 +1219,22 @@ const AGR_JS = `
       });
     }).then(renderBoxes);
   }).catch(function(){ if (status) status.textContent = 'The PDF pages could not be displayed.'; });
+})();
+
+(function(){
+  function mark(el){
+    if (!el || el.disabled || el.type === 'hidden' || el.type === 'checkbox' || el.type === 'file' || el.type === 'button' || el.type === 'submit') return;
+    var value = String(el.value || '').trim();
+    var needed = el.required || el.getAttribute('data-agr-required') === '1';
+    el.classList.toggle('agr-missing', needed && !value);
+    el.classList.toggle('agr-filled', !!value);
+  }
+  function scan(root){
+    Array.prototype.forEach.call((root || document).querySelectorAll('.agr-admin input, .agr-admin select, .agr-admin textarea, .agr-sign input, .agr-sign textarea'), mark);
+  }
+  document.addEventListener('input', function(e){ mark(e.target); });
+  document.addEventListener('change', function(e){ mark(e.target); scan(e.target && e.target.form); });
+  scan(document);
 })();
 
 `;
@@ -1546,27 +1671,45 @@ function agrPostedOn(value) {
   const last = Array.isArray(value) ? value[value.length - 1] : value;
   return String(last) === '1' ? 1 : 0;
 }
+function agrSendStepperHtml() {
+  return `<ol class="agr-stepper" aria-label="Send workflow">
+      <li class="current"><span>1</span> Add recipients</li>
+      <li><span>2</span> Review document</li>
+      <li><span>3</span> Submit for approval</li>
+      <li><span>4</span> Send document</li>
+    </ol>`;
+}
+function agrSendButtonHtml() {
+  return `<section class="agr-block agr-send-action"><h2>Send</h2><div class="agr-block-body"><button class="agr-btn agr-send-btn" type="submit" data-agr-send>Send agreement</button></div></section>`;
+}
 function agrSendExtrasHtml() {
-  return `<section class="wide agr-note" aria-labelledby="agr-vars-title">
+  return `<section class="wide agr-block" aria-labelledby="agr-vars-title">
       <h2 id="agr-vars-title">Fill variables <span id="agr-var-count" class="agr-var">0</span></h2>
-      <p>Tokens such as [Customer.FirstName], [Customer.Company], [Customer.Email], and [Sender.FirstName] fill from this form. Unfilled tokens stay blank in the signed PDF.</p>
+      <div class="agr-block-body agr-form">
+      <p class="wide">Tokens such as [Customer.FirstName], [Customer.Company], [Customer.Email], and [Sender.FirstName] fill from this form. Unfilled tokens stay blank in the signed PDF.</p>
       <label class="wide"><span>Search variables</span><input id="agr-var-search" type="search"></label>
       <label><span>Custom variable name</span><input name="custom_var_name" maxlength="40"></label>
       <label><span>Custom variable value</span><input name="custom_var_value" maxlength="160"></label>
+      </div>
     </section>
-    <section class="wide agr-note" aria-labelledby="agr-delivery-title">
+    <section class="wide agr-block" aria-labelledby="agr-delivery-title">
       <h2 id="agr-delivery-title">Delivery settings</h2>
+      <div class="agr-block-body agr-form">
       <label class="wide"><span>Email subject</span><input name="email_subject" maxlength="180" placeholder="Please review and sign your SouthBridge Media website plan"></label>
       <label class="wide"><span>Email message</span><textarea name="email_message" rows="4" maxlength="2000"></textarea></label>
-      <input type="hidden" name="allow_download" value="0"><label><input type="checkbox" name="allow_download" value="1" checked> Allow downloading</label>
-      <input type="hidden" name="email_pdf_on_complete" value="0"><label><input type="checkbox" name="email_pdf_on_complete" value="1" checked> Email a PDF on completion to all parties</label>
+      <input type="hidden" name="allow_download" value="0"><label class="agr-check"><input type="checkbox" name="allow_download" value="1" checked> <span>Allow downloading</span></label>
+      <input type="hidden" name="email_pdf_on_complete" value="0"><label class="agr-check"><input type="checkbox" name="email_pdf_on_complete" value="1" checked> <span>Email a PDF on completion to all parties</span></label>
       <label><span>Expiration date</span><input type="date" name="expiration_date"></label>
+      </div>
     </section>`;
 }
 function agrSendFieldsHtml(requirePlan, contacts) {
   const planReq = requirePlan ? ' data-agr-required="1" required' : '';
   const opts = (contacts || []).map((c) => `<option value="${Number(c.id)}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
-  return `<label class="wide"><span>Existing customer</span><select name="contact_id" data-agr-contact><option value="">Create a new customer</option>${opts}</select></label>
+  return `<section class="wide agr-block" aria-labelledby="agr-recip-title">
+    <h2 id="agr-recip-title">Recipients</h2>
+    <div class="agr-block-body agr-form">
+    <label class="wide"><span>Existing customer</span><select name="contact_id" data-agr-contact><option value="">Create a new customer</option>${opts}</select></label>
     <script type="application/json" data-agr-contacts>${agrContactJson(contacts)}</script>
     <label class="wide"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
     <div class="agr-fields" data-agr-fields="plan">
@@ -1580,7 +1723,9 @@ function agrSendFieldsHtml(requirePlan, contacts) {
       <label><span>Social handle</span><input name="social_handle" maxlength="80" placeholder="@handle" data-agr-required="1"></label>
       <label><span>Email</span><input type="email" name="creator_email" maxlength="200" autocomplete="email" data-agr-required="1"></label>
       <label class="wide"><span>Phone</span><input type="tel" name="creator_phone" maxlength="40" autocomplete="tel" data-agr-required="1"></label>
-    </div>`;
+    </div>
+    </div>
+    </section>`;
 }
 
 async function agrStoreFile(env, key, bytes, contentType) {
@@ -2269,7 +2414,7 @@ async function agrSignLinksHtml(env, deals, origin, countersignLinks) {
     const extra = countersignLinks ? await agrCounterLinksHtml(env, deal, origin) : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '');
     rows.push(`<div class="agr-linkrow"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a>, ${agrEsc(deal.customer_email)}</p>${agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : ''}${body}${extra}</div>`);
   }
-  return `<h2>Signing links</h2><p class="agr-lead">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p>${rows.join('')}`;
+  return `<section class="agr-block"><h2>Signing links</h2><div class="agr-block-body"><p class="agr-lead">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p>${rows.join('')}</div></section>`;
 }
 
 function agrStripeReady(env) {
@@ -2415,7 +2560,7 @@ function agrPublicDoc(title, body, nonce) {
 }
 
 function agrAdminShell(title, active, body, msg) {
-  return adminPage(title, active, body, { msg: msg || '' });
+  return adminPage(title, active, '<div class="agr-admin">' + body + '</div>', { msg: msg || '' });
 }
 
 async function agrListDeals(env, who, status, ownOnly) {
@@ -2493,8 +2638,8 @@ async function agrOwnerRepSummaryHtml(env) {
     else row.pending += amount;
   }
   const list = [...reps.values()].sort((a, b) => a.email.localeCompare(b.email));
-  if (!list.length) return `<h2>Commission by Sales Representative</h2><p class="empty">No Sales Representative commissions yet.</p>`;
-  return `<h2>Commission by Sales Representative</h2><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Sales Representative</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table>`;
+  if (!list.length) return `<section class="agr-block"><h2>Commission by Sales Representative</h2><div class="agr-block-body"><p class="empty">No Sales Representative commissions yet.</p></div></section>`;
+  return `<section class="agr-block"><h2>Commission by Sales Representative</h2><div class="agr-block-body"><p class="agr-lead">Pending is waiting on customer payment. Owed is payable after the money is received. Paid is already marked paid.</p><table class="agr-table"><thead><tr><th>Sales Representative</th><th>Deals</th><th>Pending</th><th>Owed</th><th>Paid</th></tr></thead><tbody>${list.map((r) => `<tr><td>${agrEsc(r.email)}</td><td>${r.deals}</td><td>${agrEsc(agrMoney(r.pending))}</td><td>${agrEsc(agrMoney(r.owed))}</td><td>${agrEsc(agrMoney(r.paid))}</td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
 function agrSalesTab(requested, hasPassword) {
@@ -2540,8 +2685,8 @@ function agrCommissionRateHtml() {
       'Quarterly business strategy and growth call',
     ] },
   ];
-  return '<section class="agr-rate-section" aria-labelledby="agr-website-plans">'
-    + '<p class="agr-plan-intro" id="agr-website-plans">Our websites and digital services are sold as three plans, and each plan has its own sales member commission.</p>'
+  return '<section class="agr-block agr-rate-section" aria-labelledby="agr-website-plans"><h2 id="agr-website-plans">Website plans</h2><div class="agr-block-body">'
+    + '<p class="agr-plan-intro">Our websites and digital services are sold as three plans, and each plan has its own sales member commission.</p>'
     + '<div class="agr-plan-cards">'
     + plans.map(function(p) {
       return '<article class="agr-plan-card"><h3>' + agrEsc(p.name) + '</h3>'
@@ -2549,12 +2694,12 @@ function agrCommissionRateHtml() {
         + '<p class="agr-plan-commission">Sales member commission: <strong>' + agrEsc(p.commission) + '</strong></p>'
         + '<ul>' + p.includes.map(function(i) { return '<li>' + agrEsc(i) + '</li>'; }).join('') + '</ul></article>';
     }).join('')
-    + '</div></section>'
-    + '<section class="agr-rate-section" aria-labelledby="agr-signing-rates"><h2 id="agr-signing-rates">Creator Signing Rates</h2>'
+    + '</div></div></section>'
+    + '<section class="agr-block agr-rate-section" aria-labelledby="agr-signing-rates"><h2 id="agr-signing-rates">Creator Signing Rates</h2><div class="agr-block-body">'
     + '<p class="agr-lead">When a creator you bring in signs with SouthBridge Media, you are paid a signing rate. The rate depends on the creator\'s number of followers and whether they sign as exclusive or vendor.</p>'
     + '<div class="agr-rate-scroll" role="region" aria-labelledby="agr-signing-rates" tabindex="0"><table class="agr-table agr-rate-table"><thead><tr><th scope="col">Tier</th><th scope="col">Follower range</th><th scope="col">Exclusive signing rate</th><th scope="col">Vendor signing rate</th></tr></thead><tbody>'
     + tiers.map(function(t) { return '<tr><th scope="row">' + agrEsc(t[0]) + '</th><td>' + agrEsc(t[1]) + '</td><td data-label="Exclusive signing rate"><strong>' + agrEsc(t[2]) + '</strong></td><td data-label="Vendor signing rate"><strong>' + agrEsc(t[3]) + '</strong></td></tr>'; }).join('')
-    + '</tbody></table></div></section>';
+    + '</tbody></table></div></div></section>';
 }
 
 function agrSalesTabs(title, cls, deals, requested, password, status, base) {
@@ -2591,24 +2736,21 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const contacts = await agrSendContacts(env, who);
   const body = `
     ${await agrPayoutPanel(env, who)}
-    ${agrTotalsTable(totals)}
-    <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p>
-    <h2>Send an agreement</h2>
-    <ol class="agr-stepper" aria-label="Send workflow">
-      <li class="current">Add recipients</li>
-      <li>Review document</li>
-      <li>Submit for approval</li>
-      <li>Send document</li>
-    </ol>
-    <form class="agr-form" method="post" action="/admin/deals/new">
+    <section class="agr-block"><h2>Commission totals</h2><div class="agr-block-body">${agrTotalsTable(totals)}
+    <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p></div></section>
+    <section class="agr-block"><h2>Send an agreement</h2><div class="agr-block-body">
+    ${agrSendStepperHtml()}
+    </div></section>
+    <form class="agr-send" method="post" action="/admin/deals/new">
       ${fromField}
-      ${agrSendFieldsHtml(true, contacts)}
-      ${agrSendExtrasHtml()}
-      <div class="wide"><button class="agr-btn" type="submit" data-agr-send>Send agreement</button></div>
+      <div class="agr-send-grid">
+        ${agrSendFieldsHtml(true, contacts)}
+        <div class="agr-send-side">${agrSendExtrasHtml()}</div>
+      </div>
+      ${agrSendButtonHtml()}
     </form>
-    <h2>Your agreements</h2>
-    ${agrRepDealTable(deals, commByDeal)}
-    ${await agrSignLinksHtml(env, deals, origin, ownOnly)}
+    <section class="agr-block"><h2>Your agreements</h2><div class="agr-block-body">${agrRepDealTable(deals, commByDeal)}
+    ${await agrSignLinksHtml(env, deals, origin, ownOnly)}</div></section>
 `;
   const passwordBody = `    <h1>Change password</h1>
     <form class="agr-form" method="post" action="/admin/deals/password">
@@ -2667,7 +2809,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/documents">Document templates</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
       ${await agrOwnerRepSummaryHtml(env)}
       ${await agrSignLinksHtml(env, rows, usersOrigin(url), true)}
-      ${agrStatusTabs('/admin/deals', status)}${table}`;
+      <section class="agr-block"><h2>Deal list</h2><div class="agr-block-body">${agrStatusTabs('/admin/deals', status)}${table}</div></section>`;
     return agrAdminShell('Deals', 'deals', agrSalesTabs('Deals', 'agr-owner', body.replace('<h1>Deals</h1>', ''), url.searchParams.get('tab') || '', null, status), msg);
   }
 
@@ -2675,17 +2817,14 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     const contacts = await agrSendContacts(env, who);
     const body = `<h1>Send an agreement</h1>
-      <ol class="agr-stepper" aria-label="Send workflow">
-        <li class="current">Add recipients</li>
-        <li>Review document</li>
-        <li>Submit for approval</li>
-        <li>Send document</li>
-      </ol>
+      ${agrSendStepperHtml()}
       <p class="agr-lead">Pick an existing customer or enter a new one. After sending, copy the signing link and share it. The link expires and cannot be guessed.</p>
-      <form class="agr-form" method="post" action="/admin/deals/new">
-        ${agrSendFieldsHtml(false, contacts)}
-        ${agrSendExtrasHtml()}
-        <div class="wide"><button class="agr-btn" type="submit" data-agr-send>Send agreement</button></div>
+      <form class="agr-send" method="post" action="/admin/deals/new">
+        <div class="agr-send-grid">
+          ${agrSendFieldsHtml(false, contacts)}
+          <div class="agr-send-side">${agrSendExtrasHtml()}</div>
+        </div>
+        ${agrSendButtonHtml()}
       </form>`;
     return agrAdminShell('Send an agreement', 'deals', body, msg);
   }
@@ -2860,35 +2999,38 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     if (deal.stripe_checkout_session_id) stripeBits.push(`<a href="https://dashboard.stripe.com/checkout/sessions/${agrEsc(deal.stripe_checkout_session_id)}" rel="noopener noreferrer">Checkout session</a>`);
     if (deal.stripe_subscription_id) stripeBits.push(`<a href="https://dashboard.stripe.com/subscriptions/${agrEsc(deal.stripe_subscription_id)}" rel="noopener noreferrer">Subscription</a>`);
     if (deal.stripe_invoice_id) stripeBits.push(`<a href="https://dashboard.stripe.com/invoices/${agrEsc(deal.stripe_invoice_id)}" rel="noopener noreferrer">Invoice</a>`);
-    const frozen = deal.rendered_html ? `<h2>Frozen agreement</h2><div class="agr-doc">${agrEsc(deal.rendered_html)}</div><p>SHA-256: <code>${agrEsc(deal.rendered_sha256)}</code></p>` : '';
-    const voidForm = deal.status !== 'void' && deal.status !== 'sent' && deal.status !== 'viewed' ? '' : '';
+    const frozen = deal.rendered_html ? `<section class="agr-block"><h2>Frozen agreement</h2><div class="agr-block-body"><div class="agr-doc">${agrEsc(deal.rendered_html)}</div><p>SHA-256: <code>${agrEsc(deal.rendered_sha256)}</code></p></div></section>` : '';
     const canVoid = deal.status !== 'void';
+    const signingStatus = agrIsVendor(deal) ? agrSigningLabel(await agrAttachSigns(env, deal)) : (AGR_STATUS_LABEL[deal.status] || deal.status);
     const body = `<h1>${agrEsc(deal.customer_name)}</h1>
-      <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}, ${agrEsc(agrTypeName(deal))}, ${agrEsc(agrIsVendor(deal) ? agrSigningLabel(await agrAttachSigns(env, deal)) : (AGR_STATUS_LABEL[deal.status] || deal.status))}</p>
+      <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}</p>
+      <p><span class="agr-status ${agrEsc(deal.status)}">${agrEsc(signingStatus)}</span></p>
+      <section class="agr-block"><h2>Agreement details</h2><div class="agr-block-body">
       <p>Document type: ${agrEsc(deal.document_type || agrTypeName(deal))}. Counterparty: ${agrEsc(deal.counterparty_name || deal.business_name)}. Agreement date: ${agrEsc(deal.agreement_date || '')}. Expiration: ${agrEsc(deal.expiration_date || 'none')}.</p>
-      ${owner && deal.status === 'pending_approval' ? `<section class="agr-note"><p>Status: ${agrEsc(deal.approval_status || 'to approve')}</p>
-        <button class="agr-btn agr-approve" type="button" data-agr-approve="approve">Approve</button>
-        <button class="agr-btn agr-reject" type="button" data-agr-approve="reject">Reject</button>
-        <dialog id="agr-approve-dialog"><form method="post" id="agr-approve-form"><p><label>Message <textarea name="message" maxlength="500"></textarea></label></p><button class="agr-btn" type="submit">Confirm</button></form></dialog>
-      </section>` : (deal.approval_status ? `<p>Approval: ${agrEsc(deal.approval_status)}</p>` : '')}
+      ${deal.approval_status && deal.status !== 'pending_approval' ? `<p>Approval: ${agrEsc(deal.approval_status)}</p>` : ''}
       <div class="agr-actions">
         ${owner ? '<a class="agr-btn sec" href="/admin/sales">Back to sales</a>' : ''}
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
         ${deal.pdf_key ? `<a class="agr-btn" href="/admin/deals/${deal.id}/pdf">Download signed PDF</a>` : ''}
       </div>
-      ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<h2>Signing link</h2>${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}` : `<h2>Signing link</h2><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`)}
-      ${owner && agrIsVendor(deal) ? `<h2>Countersign links</h2>${await agrCounterLinksHtml(env, deal, usersOrigin(url))}` : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '')}
-      <dl>
+      </div></section>
+      ${owner && deal.status === 'pending_approval' ? `<section class="agr-block"><h2>Review and approval</h2><div class="agr-block-body"><p>Status: ${agrEsc(deal.approval_status || 'to approve')}</p>
+        <button class="agr-btn agr-approve" type="button" data-agr-approve="approve">Approve</button>
+        <button class="agr-btn agr-reject" type="button" data-agr-approve="reject">Reject</button>
+        <dialog id="agr-approve-dialog"><form method="post" id="agr-approve-form"><p><label><span>Message</span><textarea name="message" maxlength="500"></textarea></label></p><button class="agr-btn" type="submit">Confirm</button></form></dialog>
+      </div></section>` : ''}
+      ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body">${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}</div></section>` : `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body"><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form></div></section>`)}
+      ${owner && agrIsVendor(deal) ? `<section class="agr-block"><h2>Countersign links</h2><div class="agr-block-body">${await agrCounterLinksHtml(env, deal, usersOrigin(url))}</div></section>` : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '')}
+      <section class="agr-block"><h2>Payment and commission</h2><div class="agr-block-body"><dl>
         ${agrIsVendor(deal) ? `<div><dt>Payment</dt><dd>N/A</dd></div><div><dt>Commission</dt><dd>N/A</dd></div>` : `<div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
         <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>`}
         <div><dt>Sales Representative</dt><dd>${agrEsc(deal.rep_email)}</dd></div>
         ${agrIsVendor(deal) ? '' : `<div class="wide"><dt>Stripe</dt><dd>${agrEsc(agrStripeLabel(env))}${stripeBits.length ? '. ' + stripeBits.join(', ') : ''}</dd></div>`}
-      </dl>
+      </dl></div></section>
       ${frozen}
-      <h2>Timeline</h2>
-      <ol class="agr-tl">${events.map((e) => `<li><time>${agrEsc(e.at)} UTC</time>${agrEsc(e.kind)}: ${agrEsc(e.detail || '')}</li>`).join('') || '<li>No events yet.</li>'}</ol>
-      ${canVoid ? `<h2>Void this agreement</h2><p class="agr-lead">A signed agreement cannot be edited. Void it with a reason if it should no longer be used.</p><form class="agr-form" method="post" action="/admin/deals/${deal.id}/void"><label class="wide"><span>Reason</span><textarea name="reason" required maxlength="500"></textarea></label><div class="wide"><button class="agr-btn danger" type="submit">Void agreement</button></div></form>` : `<p class="agr-note">Voided: ${agrEsc(deal.void_reason || '')}</p>`}`;
+      <section class="agr-block"><h2>Timeline</h2><div class="agr-block-body"><ol class="agr-tl">${events.map((e) => `<li><time>${agrEsc(e.at)} UTC</time>${agrEsc(e.kind)}: ${agrEsc(e.detail || '')}</li>`).join('') || '<li>No events yet.</li>'}</ol></div></section>
+      ${canVoid ? `<section class="agr-block"><h2>Void this agreement</h2><div class="agr-block-body"><p class="agr-lead">A signed agreement cannot be edited. Void it with a reason if it should no longer be used.</p><form class="agr-form" method="post" action="/admin/deals/${deal.id}/void"><label class="wide"><span>Reason</span><textarea name="reason" required maxlength="500"></textarea></label><div class="wide"><button class="agr-btn danger" type="submit">Void agreement</button></div></form></div></section>` : `<p class="agr-note">Voided: ${agrEsc(deal.void_reason || '')}</p>`}`;
     return agrAdminShell('Deal', 'deals', body, msg);
   }
 
@@ -2923,8 +3065,8 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const rows = (await env.DB.prepare(sql).all()).results || [];
     const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
     const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Sales Representative</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
-    const pay = `<h2>Mark a commission paid</h2><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form>`;
-    const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}${table}${await agrCommissionPayButtons(env, rows)}${pay}`;
+    const pay = `<section class="agr-block"><h2>Mark a commission paid</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form></div></section>`;
+    const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}<section class="agr-block"><h2>Commission list</h2><div class="agr-block-body">${table}</div></section>${await agrCommissionPayButtons(env, rows)}${pay}`;
     return agrAdminShell('Commissions', 'deals', body, msg);
   }
 
@@ -2967,10 +3109,10 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const full = await agrSetting(env, 'full_commission_cents', '60000');
     const dollars = (Number(full || 0) / 100).toFixed(2);
     const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission defaults to $600. Premier Suite commission stays $1,000. Commission is paid when the money is received.</p>
-      <form class="agr-form" method="post" action="/admin/agreements/settings">
+      <section class="agr-block"><h2>Full Business Suite commission</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/agreements/settings">
         <label><span>Full Business Suite commission (USD)</span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal"></label>
         <div class="wide"><button class="agr-btn" type="submit">Save settings</button></div>
-      </form>`;
+      </form></div></section>`;
     return agrAdminShell('Commission settings', 'deals', body, msg);
   }
   if (p === '/admin/agreements/settings' && req.method === 'POST') {
@@ -2988,8 +3130,12 @@ async function agreementsPublic(req, env, url, p) {
   if (!p.startsWith('/agreement/') && !p.startsWith('/agreement-assets/')) return null;
   await agrEnsure(env);
   const ip = agrIp(req);
-  const counted = req.method === 'POST' || (!p.startsWith('/agreement-assets/') && !/\/(document|download|page\/\d+)$/.test(p));
-  if (counted && !(await agrRateLimit(env, req.method === 'POST' ? 'sign-post' : 'sign', ip, req.method === 'POST' ? 20 : 60, 15 * 60 * 1000))) {
+  const asset = p.startsWith('/agreement-assets/') || /\/(document|download|page\/\d+)$/.test(p);
+  if (asset) {
+    if (!(await agrRateLimit(env, 'sign-asset', ip, 240, 15 * 60 * 1000))) {
+      return new Response('Too many requests. Try again later.', { status: 429, headers: { 'cache-control': 'no-store' } });
+    }
+  } else if (!(await agrRateLimit(env, req.method === 'POST' ? 'sign-post' : 'sign', ip, req.method === 'POST' ? 20 : 60, 15 * 60 * 1000))) {
     return new Response('Too many requests. Try again later.', { status: 429, headers: { 'cache-control': 'no-store' } });
   }
   if (p === '/agreement-assets/pdf.min.mjs' || p === '/agreement-assets/pdf.worker.min.mjs') return agrPdfJsAsset(p);
@@ -3037,6 +3183,7 @@ async function agreementsPublic(req, env, url, p) {
   }
 
   if (!action && req.method === 'GET') {
+    await agrCropDealImages(deal);
     if (!countersign && deal.status === 'sent') {
       await env.DB.prepare(`UPDATE agreement_deals SET status = 'viewed', viewed_at = ?, updated_at = ? WHERE id = ? AND status = 'sent'`).bind(agrNow(), agrNow(), deal.id).run();
       await agrEvent(env, deal.id, 'viewed', 'Customer opened the signing page.', deal.customer_email);
@@ -3057,12 +3204,13 @@ async function agreementsPublic(req, env, url, p) {
     const lead = countersign
       ? `Please read the agreement, adopt your signature and initials, and complete each marked spot to sign as ${agrEsc(countersign.name)}, Member.`
       : 'Please read the agreement, adopt your signature and initials, and complete each marked spot.';
+    const legend = `<ul class="agr-legend" aria-label="Signer colors"><li><span class="agr-swatch" aria-hidden="true"></span>Creator</li><li><span class="agr-swatch matt" aria-hidden="true"></span>Matthew Morrow</li><li><span class="agr-swatch adam" aria-hidden="true"></span>Adam Vanderloop</li><li><span class="agr-swatch done" aria-hidden="true"></span>Completed</li><li><span class="agr-swatch wait" aria-hidden="true"></span>Other signer</li></ul>`;
     const body = snap ? `${agrRecipientHeader(deal, token, tpl.title, fullySigned)}<main id="main" class="agr-sign agr-recip"><h1 class="agr-sr">${agrEsc(tpl.title)}</h1>
-      ${signed ? `${docView.html}${signedNote}` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">
+      ${signed ? `<section class="agr-doc-stage"><h2>Document</h2><div class="agr-doc-stage-body">${legend}${docView.html}${signedNote}</div></section>` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">
+        <div class="agr-sign-stage">
         <div class="agr-guide">
-          <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
           <div class="agr-guide-bar">
-            <button class="agr-btn sec header-cta" type="button" id="agr-next">Next</button>
+            <button class="agr-btn header-cta" type="button" id="agr-next">Next</button>
             <p id="agr-count" aria-live="polite">0 of ${requiredCount} required</p>
             <button class="agr-btn" type="submit" id="agr-finish" disabled>Sign</button>
           </div>
@@ -3071,8 +3219,13 @@ async function agreementsPublic(req, env, url, p) {
             <p id="agr-signing-status" aria-live="assertive">Saving your signed agreement, this can take a few seconds.</p>
           </div>
         </div>
+        <section class="agr-consent" aria-labelledby="agr-consent-title">
+          <h2 id="agr-consent-title">Consent</h2>
+          <div class="agr-consent-body"><label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label></div>
+        </section>
         <section class="agr-adopt" id="agr-adopt" aria-labelledby="agr-adopt-title">
           <h2 id="agr-adopt-title">Adopt your signature</h2>
+          <div class="agr-adopt-body">
           <label><span>Full legal name</span><input id="agr-signer-name" name="signer_name" required maxlength="160" autocomplete="name"></label>
           <div class="agr-preview" id="agr-sign-preview" aria-live="polite"></div>
           <p><button class="agr-btn sec" type="button" id="agr-draw-sign">Draw signature instead</button></p>
@@ -3084,6 +3237,7 @@ async function agreementsPublic(req, env, url, p) {
           <canvas id="agr-init-pad" class="agr-pad agr-init-pad" width="320" height="120" tabindex="0" hidden aria-label="Draw your initials"></canvas>
           <p class="agr-draw-actions" id="agr-clear-init-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear-init">Clear initials drawing</button></p>
           <p><button class="agr-btn header-cta" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
+          </div>
         </section>
         <input type="hidden" name="signature" id="agr-signature" value="">
         <input type="hidden" name="initials_image" id="agr-initials-image" value="">
@@ -3091,7 +3245,8 @@ async function agreementsPublic(req, env, url, p) {
         <input type="hidden" name="initials" id="agr-initials" value="">
         <input type="hidden" name="adopted" id="agr-adopted" value="">
         <input type="hidden" name="fields" id="agr-fields" value="">
-        ${docView.html}
+        <section class="agr-doc-stage" aria-labelledby="agr-doc-title"><h2 id="agr-doc-title">Document</h2><div class="agr-doc-stage-body">${legend}${docView.html}</div></section>
+        </div>
       </form>`}</main>` : `<main id="main" class="agr-sign"><p>SouthBridge Media</p><h1>${agrEsc(tpl.title)}</h1>
       <p class="agr-lead">${lead}</p>
       ${signed ? `<div class="agr-doc">${docHtml}</div>${signedNote}` : `<form id="agr-sign-form" method="post" action="/agreement/${token}/sign">

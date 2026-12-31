@@ -120,6 +120,22 @@ function summarize(fields) {
   for (let page = 1; page <= 3; page++) {
     assert(serverFields.some((f) => f.page === page && f.field_type === 'initials' && f.role === 'customer'), 'missing creator initials on page ' + page);
   }
+  assert(!serverFields.some((f) => f.field_type === 'name'), 'printed names should stay uncovered');
+  for (let i = 0; i < serverFields.length; i++) {
+    for (let j = i + 1; j < serverFields.length; j++) {
+      const a = serverFields[i], b = serverFields[j];
+      if (a.page !== b.page) continue;
+      const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      assert(!(w > 2 && h > 2), 'fields overlap: ' + a.label + ' and ' + b.label);
+    }
+  }
+  const brand = serverFields.find((f) => f.merge_var === 'business_name' && f.page === 3);
+  assert(brand && brand.x > 48, 'brand field still covers the printed label');
+  for (const page of [1, 3]) {
+    const handle = serverFields.find((f) => f.merge_var === 'social_handle' && f.page === page);
+    assert(handle && handle.w < 90, 'handle field on page ' + page + ' covers the closing parenthesis');
+  }
   console.log('agreement-detect-check ok');
   console.log(summarize(serverFields));
 })().catch((err) => {

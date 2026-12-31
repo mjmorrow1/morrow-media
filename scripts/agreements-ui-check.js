@@ -69,9 +69,18 @@ function parseColor(value) {
   }
 
   const name = page.locator('input[name="customer_name"]');
+  const missingBg = await name.evaluate((el) => getComputedStyle(el).backgroundColor);
+  if (missingBg !== 'rgb(255, 244, 184)') throw new Error('required empty field is not marked missing: ' + missingBg);
   const border = await name.evaluate((el) => getComputedStyle(el).borderTopColor);
   const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   assert(contrast(parseColor(border), parseColor(pageBg)) >= 3, 'input border contrast below 3:1');
+  const bg = parseColor(pageBg);
+  assert(bg && !(bg[0] > 244 && bg[1] > 238 && bg[2] > 228 && bg[2] < 242), 'sales page background is still cream');
+  const scripts = await page.$$eval('script:not([type="application/json"])', (nodes) => nodes.map((n) => n.textContent || ''));
+  for (const src of scripts) {
+    if (!src.trim()) continue;
+    try { new Function(src); } catch (err) { throw new Error('sales page script failed to parse: ' + err.message); }
+  }
 
   console.log('agreements-ui-check passed');
   await browser.close();

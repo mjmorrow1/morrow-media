@@ -5,6 +5,18 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { hash } = require('./hash-password');
+const vm = require('vm');
+
+function assertScriptsParse(html, label) {
+  const found = [...String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  for (const match of found) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+    if (/type=["']application\/json["']/.test(attrs) || !body.trim()) continue;
+    try { new vm.Script(body, { filename: label }); }
+    catch (err) { throw new Error(label + ' script failed to parse: ' + err.message); }
+  }
+}
 
 const ROOT = path.join(__dirname, '..');
 const Database = require('better-sqlite3');
@@ -224,6 +236,8 @@ function assertBase64Pdf(content, label) {
   assert(docPdf.status === 200 && docPdfBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'signing document route did not return the template PDF');
   assert(pageHtml.includes('id="agr-next"') && pageHtml.includes('header-cta') && pageHtml.includes('--header-cta-bg:#F0D24A') && pageHtml.includes('id="agr-adopt-btn"'), 'signing page missing the yellow Work with us button style');
   assert(pageHtml.includes('id="agr-signing"') && pageHtml.includes('Saving your signed agreement, this can take a few seconds.') && pageHtml.includes('Signing...'), 'signing page missing the Signing progress state');
+  assertScriptsParse(pageHtml, 'signing page');
+  assert(pageHtml.includes('agr-consent') && pageHtml.includes('agr-legend') && pageHtml.includes('Adopt your signature'), 'signing page missing consent, legend, or adopt structure');
 
   const noConsent = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
@@ -371,6 +385,8 @@ function assertBase64Pdf(content, label) {
   assert(editorHtml.includes('Show all') && editorHtml.includes('Assign to') && editorHtml.includes('Require approval') && editorHtml.includes('Field properties'), 'field editor missing the palette, role assignment, or properties panel');
   const sendPage = await (await fetch(base + '/admin/deals/new', { headers: { cookie } })).text();
   assert(sendPage.includes('Add recipients') && sendPage.includes('Fill variables') && sendPage.includes('Email subject') && sendPage.includes('Allow downloading'), 'send page missing the workflow stepper, variables, or delivery settings');
+  assertScriptsParse(sendPage, 'send page');
+  assertScriptsParse(editorHtml, 'field editor');
   const savedFields = await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: base, cookie },
@@ -470,7 +486,8 @@ function assertBase64Pdf(content, label) {
   assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'customer').length === 1, 'auto fields missing the creator date');
   assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'matt').length === 1, 'auto fields missing the Matt date');
   assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'adam').length === 1, 'auto fields missing the Adam date');
-  assert(autoFields.some((f) => f.merge_var === 'customer_name' && f.cover_text === 1), 'auto fields missing the covered customer name');
+  assert(!autoFields.some((f) => f.field_type === 'name'), 'auto fields covered a printed signer name');
+  assert(!autoFields.some((f) => f.merge_var === 'customer_name'), 'auto fields duplicated the printed customer name');
   assert(autoFields.some((f) => f.merge_var === 'business_name' && f.cover_text === 1), 'auto fields missing the covered brand');
   assert(autoFields.some((f) => f.merge_var === 'social_handle' && f.cover_text === 1), 'auto fields missing the covered handle');
   assert(autoFields.some((f) => f.merge_var === 'email' && f.cover_text === 1), 'auto fields missing the covered email');
@@ -511,6 +528,15 @@ function assertBase64Pdf(content, label) {
   assert(approved.status === 303, 'owner approve failed');
   const approvedDeal = db.prepare('SELECT status, approval_status, approval_note FROM agreement_deals WHERE id = ?').get(heldDeal.id);
   assert(approvedDeal && approvedDeal.status === 'sent' && approvedDeal.approval_status === 'approved' && approvedDeal.approval_note === 'Looks good', 'approval did not mark the agreement approved');
+
+  let assetLimited = false;
+  for (let i = 0; i < 250; i++) {
+    const hit = await fetch(base + '/agreement/' + token + '/page/1');
+    if (hit.status === 429) { assetLimited = true; break; }
+  }
+  assert(assetLimited, 'page images were not rate limited');
+  const downloadLimited = await fetch(base + '/agreement/' + token + '/download');
+  assert(downloadLimited.status === 429, 'downloads were not covered by the asset rate limit');
 
   server.close();
 
@@ -834,6 +860,8 @@ function assertBase64Pdf(content, label) {
   const ownerSales = await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } });
   const ownerSalesHtml = await ownerSales.text();
   assert(ownerSales.status === 200, 'owner sales screen failed: ' + ownerSales.status);
+  assertScriptsParse(ownerSalesHtml, 'owner sales');
+  assert(ownerSalesHtml.includes('agr-admin') && ownerSalesHtml.includes('agr-block') && ownerSalesHtml.includes('#143028'), 'owner sales screen missing the redesigned sections');
   assert(ownerSalesHtml.includes('<h1>Sales</h1>'), 'owner sales screen missing Sales heading');
   assert(ownerSalesHtml.includes('Paid') && ownerSalesHtml.includes('Owed') && ownerSalesHtml.includes('Pending'), 'owner sales screen missing commission totals');
   assert(ownerSalesHtml.includes('Send an agreement') && ownerSalesHtml.includes('name="from" value="sales"'), 'owner sales screen missing the send form');
@@ -1422,6 +1450,7 @@ function assertBase64Pdf(content, label) {
   assert(reversedRow && reversedRow.status === 'owed' && !reversedRow.stripe_transfer_id, 'reversed transfer did not return the commission to owed');
   server8.close();
 
+  require('child_process').execSync('node scripts/agreements-script-check.js', { cwd: ROOT, stdio: 'inherit' });
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);

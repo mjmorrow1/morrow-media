@@ -189,16 +189,16 @@ function agrDetectFieldsFromLines(lines, kind) {
     const south = /SouthBridge initials/i.test(label.text);
     if (south) {
       used.add(first);
-      add({ page: label.page, field_type: 'initials', role: 'matt', label: 'Matt initials', x: first.x, y: first.y - 2, w: Math.max(36, first.w), h: 18 });
+      add({ page: label.page, field_type: 'initials', role: 'matt', label: 'Matt initials', x: first.x, y: first.y - 2, w: Math.max(48, first.w), h: 24 });
       const second = agrRunAfterLabel({ page: label.page, item: first.item, index: first.start + first.text.length, x: first.x, y: first.y, endX: first.x + first.w }, runs, used, items, 'initials');
       if (second) {
         used.add(second);
-        add({ page: label.page, field_type: 'initials', role: 'adam', label: 'Adam initials', x: second.x, y: second.y - 2, w: Math.max(36, second.w), h: 18 });
+        add({ page: label.page, field_type: 'initials', role: 'adam', label: 'Adam initials', x: second.x, y: second.y - 2, w: Math.max(48, second.w), h: 24 });
       }
     } else {
       used.add(first);
       const role = /Creator initials/i.test(label.text) ? 'customer' : (agrNamedRole(label.text) || 'customer');
-      add({ page: label.page, field_type: 'initials', role, label: 'Initials', x: first.x, y: first.y - 2, w: Math.max(36, first.w), h: 18 });
+      add({ page: label.page, field_type: 'initials', role, label: 'Initials', x: first.x, y: first.y - 2, w: Math.max(52, first.w), h: 24 });
     }
   }
 
@@ -209,7 +209,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!run) continue;
     used.add(run);
     const role = agrBlockRole(label.item, items);
-    const field = { page: label.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 1, w: Math.max(48, run.w), h: 16 };
+    const field = { page: label.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 2, w: agrSignFieldWidth(run, items), h: agrSignFieldHeight(run, items) };
     add(field);
     signatures.push(field);
   }
@@ -228,7 +228,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!headingNear) continue;
     used.add(run);
     const role = agrBlockRole(run, items);
-    const field = { page: run.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 1, w: Math.max(48, run.w), h: 16 };
+    const field = { page: run.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 2, w: agrSignFieldWidth(run, items), h: agrSignFieldHeight(run, items) };
     add(field);
     signatures.push(field);
   }
@@ -238,7 +238,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!run) continue;
     used.add(run);
     const role = agrDateRole(label, signatures, items);
-    add({ page: label.page, field_type: 'date', role, label: 'Date signed', required: 0, x: run.x, y: run.y - 2, w: Math.max(48, run.w), h: 14 });
+    add({ page: label.page, field_type: 'date', role, label: 'Date signed', required: 0, x: run.x, y: run.y - 2, w: Math.max(118, run.w), h: 16 });
   }
 
   const grouped = [];
@@ -253,30 +253,85 @@ function agrDetectFieldsFromLines(lines, kind) {
   for (const line of grouped) {
     const text = line.text;
     const nameLine = text.match(/Name:\s*(.+)$/i);
-    if (nameLine && !/_{3,}/.test(nameLine[1])) {
+    if (nameLine && /_{3,}/.test(nameLine[1])) {
       const role = agrNamedRole(nameLine[1]) || 'customer';
-      add({ page: line.page, field_type: 'name', role, label: 'Full name', required: 0, cover_text: role === 'customer' ? 1 : 0, x: line.x, y: line.y - 2, w: Math.max(80, line.w), h: 14 });
-      if (role === 'customer') add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'customer_name', cover_text: 1, required: 0, label: 'Customer name', x: line.x, y: line.y - 2, w: Math.max(80, line.w), h: 14 });
+      add({ page: line.page, field_type: 'name', role, label: 'Full name', required: 0, cover_text: 0, x: line.x, y: line.y - 2, w: Math.max(80, line.w), h: 14 });
     }
-    const creator = text.match(/and\s+(.+?)\s+\("Creator"\)/i);
-    if (creator) add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'customer_name', cover_text: 1, required: 0, label: 'Customer name', x: line.x, y: line.y - 2, w: Math.max(60, line.w), h: 14 });
     const brand = text.match(/under the brand\s+(.+?)\s+\((@[^)]+)\)/i) || text.match(/Company \/ Social Media Brand:\s*(.+?)\s+\((@[^)]+)\)/i);
     if (brand) {
-      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand', x: line.x, y: line.y - 2, w: Math.max(60, line.w / 2), h: 14 });
-      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle', x: line.x + line.w / 2, y: line.y - 2, w: Math.max(40, line.w / 2), h: 14 });
+      const brandAt = text.indexOf(brand[1]);
+      const handleAt = text.indexOf(brand[2]);
+      const brandX = agrTextX(line, brandAt);
+      const handleX = agrTextX(line, handleAt);
+      const handleEndX = agrTextX(line, handleAt + brand[2].length);
+      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand', x: brandX, y: line.y - 2, w: Math.max(48, handleX - brandX - 2), h: 14 });
+      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle', x: handleX, y: line.y - 2, w: Math.max(40, handleEndX - handleX), h: 14 });
     }
     const email = text.match(/Email:\s*(\S+@\S+)/i);
-    if (email) add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'email', cover_text: 1, required: 0, label: 'Email', x: line.x, y: line.y - 2, w: Math.max(80, line.w), h: 14 });
+    if (email) {
+      const emailAt = text.indexOf(email[1]);
+      const emailX = agrTextX(line, emailAt);
+      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'email', cover_text: 1, required: 0, label: 'Email', x: emailX, y: line.y - 3, w: Math.max(80, line.x + line.w - emailX), h: 16 });
+    }
   }
 
   const pageCount = Math.max(1, ...Object.keys(pages).map(Number), ...items.map((item) => item.page));
   for (let page = 1; page <= pageCount; page++) {
     const info = pages[page] || { initials: false, width: 612 };
-    if (!info.initials) add({ page, field_type: 'initials', role: 'customer', label: 'Initials', x: (info.width || 612) - 112, y: 28, w: 54, h: 22 });
+    if (!info.initials) add({ page, field_type: 'initials', role: 'customer', label: 'Initials', x: (info.width || 612) - 112, y: 28, w: 54, h: 24 });
     if (kind === 'vendor') {
-      if (!fields.some((f) => f.page === page && f.role === 'matt' && f.field_type === 'initials')) add({ page, field_type: 'initials', role: 'matt', label: 'Matt initials', x: 400, y: 28, w: 40, h: 22 });
-      if (!fields.some((f) => f.page === page && f.role === 'adam' && f.field_type === 'initials')) add({ page, field_type: 'initials', role: 'adam', label: 'Adam initials', x: 448, y: 28, w: 40, h: 22 });
+      if (!fields.some((f) => f.page === page && f.role === 'matt' && f.field_type === 'initials')) add({ page, field_type: 'initials', role: 'matt', label: 'Matt initials', x: 400, y: 28, w: 44, h: 24 });
+      if (!fields.some((f) => f.page === page && f.role === 'adam' && f.field_type === 'initials')) add({ page, field_type: 'initials', role: 'adam', label: 'Adam initials', x: 448, y: 28, w: 44, h: 24 });
     }
   }
-  return fields;
+  return agrDedupeFields(fields);
+}
+
+function agrTextX(line, index) {
+  const len = Math.max(1, String(line.text || '').length);
+  return line.x + (Math.max(0, index) / len) * (line.w || 40);
+}
+
+function agrSignFieldWidth(run, items) {
+  let right = run.x + Math.max(168, run.w);
+  for (const item of items) {
+    if (item.page !== run.page || Math.abs(item.y - run.y) > 10) continue;
+    if (item.x > run.x + 8 && /Date\s*:/i.test(item.text)) right = Math.min(right, item.x - 8);
+  }
+  return Math.max(run.w, right - run.x);
+}
+
+function agrSignFieldHeight(run, items) {
+  let gap = 36;
+  for (const item of items) {
+    if (item.page !== run.page || item.y <= run.y + 2) continue;
+    if (item.x > run.x + Math.max(run.w, 160) + 8 || item.x + item.w < run.x - 8) continue;
+    gap = Math.min(gap, item.y - run.y - 2);
+  }
+  return Math.max(16, Math.min(36, gap));
+}
+
+function agrFieldsOverlap(a, b) {
+  if (Number(a.page) !== Number(b.page)) return false;
+  const ax2 = Number(a.x) + Number(a.w);
+  const ay2 = Number(a.y) + Number(a.h);
+  const bx2 = Number(b.x) + Number(b.w);
+  const by2 = Number(b.y) + Number(b.h);
+  const w = Math.min(ax2, bx2) - Math.max(Number(a.x), Number(b.x));
+  const h = Math.min(ay2, by2) - Math.max(Number(a.y), Number(b.y));
+  if (w <= 0 || h <= 0) return false;
+  const area = w * h;
+  const smaller = Math.min(Number(a.w) * Number(a.h), Number(b.w) * Number(b.h)) || 1;
+  return area / smaller > 0.35;
+}
+
+function agrDedupeFields(fields) {
+  const kept = [];
+  for (const field of fields) {
+    const clash = kept.find((other) => agrFieldsOverlap(field, other));
+    if (!clash) { kept.push(field); continue; }
+    const rank = (f) => (f.field_type === 'signature' || f.field_type === 'initials' || f.field_type === 'date' ? 2 : 1);
+    if (rank(field) > rank(clash)) kept[kept.indexOf(clash)] = field;
+  }
+  return kept;
 }

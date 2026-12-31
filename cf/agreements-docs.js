@@ -252,16 +252,40 @@ async function agrStampPdf(env, deal, plan) {
     const page = pages[Number(field.page) - 1];
     if (!page) continue;
     const x = Number(field.x) || 0;
-    const y = Number(field.y) || 0;
-    const w = Number(field.w) || 40;
-    const h = Number(field.h) || 16;
+    let y = Number(field.y) || 0;
+    let w = Number(field.w) || 40;
+    let h = Number(field.h) || 16;
     if (field.field_type === 'signature' || field.field_type === 'initials') {
       const png = agrRoleImage(deal, field.role, field.field_type);
       const bytes = agrPdfPngBytes(png);
       if (!bytes) continue;
       try {
-        const img = await doc.embedPng(bytes);
-        page.drawImage(img, { x, y, width: w, height: h });
+        const cropped = await agrCropInkPng(bytes);
+        const img = await doc.embedPng(cropped || bytes);
+        const pageH = page.getHeight();
+        const minH = field.field_type === 'signature' ? 24 : 18;
+        const maxH = field.field_type === 'signature' ? 36 : 28;
+        const room = Math.max(minH, Math.min(maxH, pageH - y - 2));
+        let dh = Math.min(maxH, Math.max(minH, h, room));
+        dh = Math.min(dh, room);
+        let scale = dh / img.height;
+        let dw = img.width * scale;
+        const maxW = Math.max(w, field.field_type === 'signature' ? 150 : 72);
+        if (dw > maxW) {
+          scale = maxW / img.width;
+          dw = maxW;
+          dh = img.height * scale;
+        }
+        if (dh < minH && img.height > 0) {
+          const grow = minH / dh;
+          if (dw * grow <= maxW) {
+            dw *= grow;
+            dh = minH;
+          }
+        }
+        dw = Math.max(8, dw);
+        dh = Math.max(8, dh);
+        page.drawImage(img, { x, y: Math.max(2, y), width: dw, height: dh });
       } catch (_) {}
       continue;
     }
@@ -269,7 +293,7 @@ async function agrStampPdf(env, deal, plan) {
     if (field.field_type === 'text' && field.merge_var === 'customer_name' && (snap.fields || []).some((other) => other.field_type === 'name' && other.role === 'customer' && Number(other.page) === Number(field.page))) continue;
     const text = agrPdfSafe(agrFieldValue(field, deal, field.role, values));
     if (!text || text === '______________') continue;
-    if (Number(field.cover_text)) page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
+    if (Number(field.cover_text)) page.drawRectangle({ x: x - 1, y: y - 2, width: w + 2, height: h + 4, color: rgb(1, 1, 1) });
     const size = Math.max(8, Math.min(12, h - 2));
     page.drawText(text.slice(0, 80), { x: x + 2, y: y + 3, size, font, color: rgb(0.08, 0.08, 0.07) });
   }
@@ -312,6 +336,127 @@ async function agrStampPdf(env, deal, plan) {
   copiedB.forEach((p) => out.addPage(p));
   return out.save({ useObjectStreams: false });
 }
+async function agrInflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function agrDeflate(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+function agrPngCrc(bytes) {
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i];
+    for (let b = 0; b < 8; b++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function agrPngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, data.length);
+  out[4] = type.charCodeAt(0); out[5] = type.charCodeAt(1); out[6] = type.charCodeAt(2); out[7] = type.charCodeAt(3);
+  out.set(data, 8);
+  const crcBytes = out.subarray(4, 8 + data.length);
+  view.setUint32(8 + data.length, agrPngCrc(crcBytes));
+  return out;
+}
+async function agrCropInkPng(bytes) {
+  if (!bytes || bytes.length < 24 || bytes[0] !== 137) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let offset = 8;
+  let width = 0, height = 0, depth = 0, color = 0, interlace = 0;
+  const idat = [];
+  while (offset + 8 <= bytes.length) {
+    const len = view.getUint32(offset);
+    const type = String.fromCharCode(bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7]);
+    const data = bytes.subarray(offset + 8, offset + 8 + len);
+    if (type === 'IHDR') {
+      width = view.getUint32(offset + 8);
+      height = view.getUint32(offset + 12);
+      depth = data[8]; color = data[9]; interlace = data[12];
+    } else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    offset += 12 + len;
+  }
+  if (depth !== 8 || interlace !== 0 || (color !== 2 && color !== 6) || !width || !height) return bytes;
+  const bpp = color === 6 ? 4 : 3;
+  const raw = await agrInflate(concatBytes(idat));
+  const stride = width * bpp;
+  const pixels = new Uint8Array(height * stride);
+  let src = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[src++];
+    const row = raw.subarray(src, src + stride);
+    src += stride;
+    const dest = pixels.subarray(y * stride, y * stride + stride);
+    const prev = y ? pixels.subarray((y - 1) * stride, y * stride) : null;
+    for (let i = 0; i < stride; i++) {
+      const left = i >= bpp ? dest[i - bpp] : 0;
+      const up = prev ? prev[i] : 0;
+      const upLeft = prev && i >= bpp ? prev[i - bpp] : 0;
+      let val = row[i];
+      if (filter === 1) val = (val + left) & 255;
+      else if (filter === 2) val = (val + up) & 255;
+      else if (filter === 3) val = (val + Math.floor((left + up) / 2)) & 255;
+      else if (filter === 4) {
+        const p = left + up - upLeft;
+        const pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - upLeft);
+        val = (val + (pa <= pb && pa <= pc ? left : pb <= pc ? up : upLeft)) & 255;
+      }
+      dest[i] = val;
+    }
+  }
+  let minX = width, minY = height, maxX = -1, maxY = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = (y * width + x) * bpp;
+      const alpha = bpp === 4 ? pixels[i + 3] : 255;
+      const ink = alpha > 20 && (pixels[i] < 245 || pixels[i + 1] < 245 || pixels[i + 2] < 245);
+      if (!ink) continue;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (maxX < minX) return bytes;
+  minX = Math.max(0, minX - 2); minY = Math.max(0, minY - 2);
+  maxX = Math.min(width - 1, maxX + 2); maxY = Math.min(height - 1, maxY + 2);
+  const cw = maxX - minX + 1;
+  const ch = maxY - minY + 1;
+  if (cw >= width - 2 && ch >= height - 2) return bytes;
+  const outStride = cw * 4;
+  const filtered = new Uint8Array(ch * (outStride + 1));
+  for (let y = 0; y < ch; y++) {
+    const rowStart = y * (outStride + 1);
+    filtered[rowStart] = 0;
+    for (let x = 0; x < cw; x++) {
+      const si = ((minY + y) * width + (minX + x)) * bpp;
+      const di = rowStart + 1 + x * 4;
+      filtered[di] = pixels[si];
+      filtered[di + 1] = pixels[si + 1];
+      filtered[di + 2] = pixels[si + 2];
+      filtered[di + 3] = bpp === 4 ? pixels[si + 3] : (pixels[si] > 245 && pixels[si + 1] > 245 && pixels[si + 2] > 245 ? 0 : 255);
+    }
+  }
+  const ihdr = new Uint8Array(13);
+  const ih = new DataView(ihdr.buffer);
+  ih.setUint32(0, cw); ih.setUint32(4, ch);
+  ihdr[8] = 8; ihdr[9] = 6;
+  const compressed = await agrDeflate(filtered);
+  const parts = [bytes.subarray(0, 8), agrPngChunk('IHDR', ihdr), agrPngChunk('IDAT', compressed), agrPngChunk('IEND', new Uint8Array(0))];
+  return concatBytes(parts);
+}
+function concatBytes(parts) {
+  const size = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) { out.set(part, at); at += part.length; }
+  return out;
+}
+
 async function agrSha256Bytes(bytes) {
   const buf = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const digest = await crypto.subtle.digest('SHA-256', buf);
@@ -324,6 +469,31 @@ function agrRoleSigned(deal, role) {
 }
 function agrRolePng(deal, role, kind) {
   return agrRoleImage(deal, role === 'customer' ? 'customer' : role, kind);
+}
+async function agrCropDataUrl(dataUrl) {
+  const bytes = agrPdfPngBytes(dataUrl);
+  if (!bytes) return dataUrl;
+  try {
+    const cropped = await agrCropInkPng(bytes);
+    if (!cropped || cropped === bytes) return dataUrl;
+    return 'data:image/png;base64,' + agrB64(cropped);
+  } catch (_) {
+    return dataUrl;
+  }
+}
+async function agrCropDealImages(deal) {
+  if (!deal) return deal;
+  if (deal.signature_png) deal.signature_png = await agrCropDataUrl(deal.signature_png);
+  if (deal.initials_png) deal.initials_png = await agrCropDataUrl(deal.initials_png);
+  if (deal._signs && deal._signs.matt) {
+    if (deal._signs.matt.signature_png) deal._signs.matt.signature_png = await agrCropDataUrl(deal._signs.matt.signature_png);
+    if (deal._signs.matt.initials_png) deal._signs.matt.initials_png = await agrCropDataUrl(deal._signs.matt.initials_png);
+  }
+  if (deal._signs && deal._signs.adam) {
+    if (deal._signs.adam.signature_png) deal._signs.adam.signature_png = await agrCropDataUrl(deal._signs.adam.signature_png);
+    if (deal._signs.adam.initials_png) deal._signs.adam.initials_png = await agrCropDataUrl(deal._signs.adam.initials_png);
+  }
+  return deal;
 }
 function agrRecipientList(deal) {
   const people = [{
@@ -355,7 +525,8 @@ function agrDocFieldHtml(field, deal, snap, signRole, values, interactive) {
   if (field.role === 'sender' || field.field_type === 'text' || field.field_type === 'name' || field.field_type === 'date') {
     const value = field.field_type === 'date' && !signed && field.role !== 'sender' ? '' : agrFieldValue(field, deal, field.role, values);
     if (field.field_type === 'date') {
-      return `<span class="agr-doc-field agr-doc-date" style="${style}"><span class="agr-cal" aria-hidden="true"></span>${agrEsc(value || '')}</span>`;
+      const mark = value ? '' : '<span class="agr-cal" aria-hidden="true"></span>';
+      return `<span class="agr-doc-field agr-doc-date" style="${style}">${mark}${agrEsc(value || '')}</span>`;
     }
     if (value) return `<span class="agr-doc-field agr-doc-text${Number(field.cover_text) ? ' cover' : ''}" style="${style}">${agrEsc(value)}</span>`;
   }
@@ -385,7 +556,7 @@ function agrDocSignHtml(deal, role, token, snap, interactive) {
   const html = `<div class="agr-doc-pages" id="agr-doc-pages" data-agr-doc data-pdf="/agreement/${token}/document" data-pages="${pageCount}" data-pdf-width="${snap.pdf_width || 612}" data-pdf-height="${snap.pdf_height || 792}">
     <aside class="agr-side" id="agr-side" hidden>
       <div class="agr-side-head"><strong>Document preview</strong><button type="button" class="agr-side-close" id="agr-side-close" aria-label="Close document preview">«</button></div>
-      <p>Document · ${pageCount} pages</p>
+      <p>Document, ${pageCount} pages</p>
       <div class="agr-thumbs">${thumbs.join('')}</div>
     </aside>
     <div class="agr-page-stack">${pages.join('')}</div>
@@ -432,12 +603,12 @@ async function agrDocsAdmin(req, env, url, p, who) {
     const rows = (await env.DB.prepare('SELECT * FROM agreement_doc_templates WHERE active = 1 ORDER BY kind, id DESC').all()).results || [];
     const list = rows.length ? `<table class="agr-table"><thead><tr><th>Name</th><th>Kind</th><th>Pages</th><th>Version</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td>${agrEsc(r.name)}</td><td>${agrEsc(r.kind)}</td><td>${r.page_count}</td><td>${r.version}</td><td><a href="/admin/agreements/documents/${r.id}">Place fields</a></td></tr>`).join('')}</tbody></table>` : '<p class="empty">No document templates yet.</p>';
     const body = `<h1>Document templates</h1><p class="agr-lead">Upload the original PDF, then place signature, initials, and text fields on the pages. A website plan with no uploaded PDF uses a generated base document.</p>
-      <form class="agr-form" method="post" action="/admin/agreements/documents" enctype="multipart/form-data">
+      <section class="agr-block"><h2>Upload a template</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/agreements/documents" enctype="multipart/form-data">
         <label><span>Name</span><input name="name" required maxlength="120"></label>
         <label><span>Agreement kind</span><select name="kind" required><option value="vendor">Vendor Creator Agreement</option><option value="base">Base Plan</option><option value="full">Full Business Suite</option><option value="premier">Premier Suite</option></select></label>
         <label class="wide"><span>PDF</span><input name="pdf" type="file" accept="application/pdf" required></label>
         <div class="wide"><button class="agr-btn" type="submit">Upload template</button></div>
-      </form>${list}`;
+      </form></div></section><section class="agr-block"><h2>Saved templates</h2><div class="agr-block-body">${list}</div></section>`;
     return agrAdminShell('Document templates', 'deals', body, msg);
   }
   if (p === '/admin/agreements/documents' && req.method === 'POST') {
@@ -467,7 +638,8 @@ async function agrDocsAdmin(req, env, url, p, who) {
     const tpl = await env.DB.prepare('SELECT * FROM agreement_doc_templates WHERE id = ?').bind(Number(one[1])).first();
     if (!tpl) return new Response('Not found', { status: 404, headers: adminHeaders() });
     const fields = await agrTemplateFields(env, tpl.id);
-    const body = `<h1>Place fields</h1><p class="agr-lead">${agrEsc(tpl.name)} · ${agrEsc(tpl.kind)} · version ${tpl.version}. Fields were placed from the document text. Review the preview, adjust only if needed, then choose Looks good.</p>
+    const body = `<h1>Place fields</h1><p class="agr-lead">${agrEsc(tpl.name)}, ${agrEsc(tpl.kind)}, version ${tpl.version}. Fields were placed from the document text. Review the preview, adjust only if needed, then choose Looks good.</p>
+      <ul class="agr-legend" aria-label="Signer colors"><li><span class="agr-swatch" aria-hidden="true"></span>Creator</li><li><span class="agr-swatch matt" aria-hidden="true"></span>Matthew Morrow</li><li><span class="agr-swatch adam" aria-hidden="true"></span>Adam Vanderloop</li><li><span class="agr-swatch wait" aria-hidden="true"></span>Sender</li></ul>
       <div id="agr-field-editor" data-template-id="${tpl.id}" data-pages="${tpl.page_count}" data-pdf="/admin/agreements/documents/${tpl.id}/pdf">
         <div class="agr-field-tools">
           <div class="agr-palette" role="toolbar" aria-label="Field palette">

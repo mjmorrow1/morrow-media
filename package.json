@@ -16,6 +16,7 @@
     "agreements-check": "node scripts/agreements-check.js",
     "agreement-detect-check": "node scripts/agreement-detect-check.js",
     "agreements-ui-check": "node scripts/agreements-ui-check.js",
+    "agreements-script-check": "node scripts/agreements-script-check.js",
     "dev:worker": "node scripts/build-agreements.js && node scripts/worker-dev.js",
     "redeploy": "./scripts/redeploy.sh"
   },
