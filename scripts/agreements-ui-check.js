@@ -70,12 +70,14 @@ function parseColor(value) {
 
   const name = page.locator('input[name="customer_name"]');
   const missingBg = await name.evaluate((el) => getComputedStyle(el).backgroundColor);
-  if (missingBg !== 'rgb(255, 244, 184)') throw new Error('required empty field is not marked missing: ' + missingBg);
-  const border = await name.evaluate((el) => getComputedStyle(el).borderTopColor);
+  if (missingBg !== 'rgb(255, 255, 255)') throw new Error('required empty field is not a white input: ' + missingBg);
+  const label = page.locator('label span', { hasText: 'Customer name' }).first();
+  const labelColor = parseColor(await label.evaluate((el) => getComputedStyle(el).color));
   const pageBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  assert(contrast(parseColor(border), parseColor(pageBg)) >= 3, 'input border contrast below 3:1');
+  assert(labelColor && contrast(labelColor, parseColor(pageBg) || [255, 255, 255]) >= 4.5, 'label contrast below 4.5:1');
   const bg = parseColor(pageBg);
-  assert(bg && !(bg[0] > 244 && bg[1] > 238 && bg[2] > 228 && bg[2] < 242), 'sales page background is still cream');
+  assert(bg && bg[0] === 245 && bg[1] === 246 && bg[2] === 248, 'sales page background is not the cool neutral');
+  assert(await page.locator('.agr-req').count() > 0, 'required fields are missing an asterisk');
   const scripts = await page.$$eval('script:not([type="application/json"])', (nodes) => nodes.map((n) => n.textContent || ''));
   for (const src of scripts) {
     if (!src.trim()) continue;

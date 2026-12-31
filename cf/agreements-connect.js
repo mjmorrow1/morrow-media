@@ -67,14 +67,11 @@ async function agrRefreshConnect(env, email) {
 async function agrPayoutPanel(env, who) {
   const fresh = await agrRefreshConnect(env, who.email);
   const ready = fresh.status === 'ready';
-  return `<section class="agr-block" aria-labelledby="agr-payout-title">
-    <h2 id="agr-payout-title">Payouts</h2>
-    <div class="agr-block-body">
-    <p>Status: <strong>${agrEsc(agrPayoutLabel(fresh.status))}</strong>. Stripe collects identity, bank, and tax details.</p>
-    <form method="post" action="/admin/payouts/setup"><button class="agr-btn" type="submit">Set up payouts</button></form>
-    ${ready ? `<p><a class="agr-btn sec" href="/admin/payouts/dashboard">Open Stripe Express dashboard</a></p>` : ''}
-    </div>
-  </section>`;
+  return `<div class="agr-payout-chip" aria-labelledby="agr-payout-title">
+    <span class="agr-status ${ready ? 'paid' : 'pending'}" id="agr-payout-title">${agrEsc(agrPayoutLabel(fresh.status))}</span>
+    <form method="post" action="/admin/payouts/setup"><button class="agr-btn sec" type="submit">Set up payouts</button></form>
+    ${ready ? `<a class="agr-btn sec" href="/admin/payouts/dashboard">Open Stripe Express dashboard</a>` : ''}
+  </div>`;
 }
 
 async function agrCreateConnectAccount(env, who) {

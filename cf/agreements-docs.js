@@ -591,11 +591,11 @@ function agrRecipientHeader(deal, token, title, fullySigned) {
   const people = agrRecipientList(deal);
   const avatars = people.map((person) => {
     const status = person.signed ? 'Signed' : 'Signer, waiting';
-    return `<span class="agr-avatar" tabindex="0"><span aria-hidden="true">${agrEsc(person.initials)}</span><span class="agr-avatar-card" role="tooltip"><strong>${agrEsc(person.name)}</strong><span>${agrEsc(status)}</span><span>${agrEsc(person.email)}</span></span></span>`;
+    return `<span class="agr-avatar" data-role="${agrEsc(person.role)}" tabindex="0"><span aria-hidden="true">${agrEsc(person.initials)}</span><span class="agr-avatar-card" role="tooltip"><strong>${agrEsc(person.name)}</strong><span>${agrEsc(status)}</span><span>${agrEsc(person.email)}</span></span></span>`;
   }).join('');
   const download = fullySigned
     ? `<a class="agr-final-dl on" href="/agreement/${token}/download">Download</a>`
-    : `<button class="agr-final-dl" type="button" disabled>Download</button>`;
+    : '';
   return `<header class="agr-recip-head">
     <button type="button" class="agr-burger" id="agr-burger" aria-controls="agr-side" aria-expanded="false" aria-label="Open document preview">☰</button>
     <div class="agr-recip-title"><span class="agr-recip-logo">SouthBridge Media</span><strong>${agrEsc(title)}</strong><span>by ${agrEsc(deal.rep_email || 'SouthBridge Media')}</span></div>
@@ -628,9 +628,9 @@ async function agrDocsAdmin(req, env, url, p, who) {
     const list = rows.length ? `<table class="agr-table"><thead><tr><th>Name</th><th>Kind</th><th>Pages</th><th>Version</th><th></th></tr></thead><tbody>${rows.map((r) => `<tr><td>${agrEsc(r.name)}</td><td>${agrEsc(r.kind)}</td><td>${r.page_count}</td><td>${r.version}</td><td><a href="/admin/agreements/documents/${r.id}">Place fields</a></td></tr>`).join('')}</tbody></table>` : '<p class="empty">No document templates yet.</p>';
     const body = `<h1>Document templates</h1><p class="agr-lead">Upload the original PDF, then place signature, initials, and text fields on the pages. A website plan with no uploaded PDF uses a generated base document.</p>
       <section class="agr-block"><h2>Upload a template</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/agreements/documents" enctype="multipart/form-data">
-        <label><span>Name</span><input name="name" required maxlength="120"></label>
-        <label><span>Agreement kind</span><select name="kind" required><option value="vendor">Vendor Creator Agreement</option><option value="base">Base Plan</option><option value="full">Full Business Suite</option><option value="premier">Premier Suite</option></select></label>
-        <label class="wide"><span>PDF</span><input name="pdf" type="file" accept="application/pdf" required></label>
+        <label><span>Name <span class="agr-req" aria-hidden="true">*</span></span><input name="name" required maxlength="120"></label>
+        <label><span>Agreement kind <span class="agr-req" aria-hidden="true">*</span></span><select name="kind" required><option value="vendor">Vendor Creator Agreement</option><option value="base">Base Plan</option><option value="full">Full Business Suite</option><option value="premier">Premier Suite</option></select></label>
+        <label class="wide"><span>PDF <span class="agr-req" aria-hidden="true">*</span></span><input name="pdf" type="file" accept="application/pdf" required></label>
         <div class="wide"><button class="agr-btn" type="submit">Upload template</button></div>
       </form></div></section><section class="agr-block"><h2>Saved templates</h2><div class="agr-block-body">${list}</div></section>`;
     return agrAdminShell('Document templates', 'deals', body, msg);
@@ -685,7 +685,7 @@ async function agrDocsAdmin(req, env, url, p, who) {
           <label><input type="checkbox" id="agr-field-required" checked> Required</label>
           <label><input type="checkbox" id="agr-field-cover"> Cover underlying text</label>
           <label><input type="checkbox" id="agr-require-approval"${Number(tpl.require_approval) ? ' checked' : ''}> Require approval</label>
-          <button class="agr-btn" type="button" id="agr-field-add">Add field</button>
+          <button class="agr-btn sec" type="button" id="agr-field-add">Add field</button>
           <button class="agr-btn sec" type="button" id="agr-field-initials">Add initials to every page</button>
           <button class="agr-btn" type="button" id="agr-field-save">Looks good</button>
         </div>

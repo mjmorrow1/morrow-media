@@ -193,263 +193,283 @@ SouthBridge initials: Matt {{matt_initial_3}} Adam {{adam_initial_3}}
 `;
 
 const AGR_CSS = `
-.agr-focus a:focus-visible,.agr-focus button:focus-visible,.agr-focus input:focus-visible,.agr-focus select:focus-visible,.agr-focus textarea:focus-visible,.agr-focus canvas:focus-visible,.agr-focus summary:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
-.agr-lead{max-width:46rem;color:var(--muted);margin:0 0 20px}
+.agr-admin,.agr-sign,.agr-recip{
+  --agr-page:#F5F6F8;--agr-surface:#FFFFFF;--agr-subtle:#F9FAFB;--agr-border:#E4E7EC;--agr-border-strong:#D0D5DD;
+  --agr-text:#101828;--agr-secondary:#475467;--agr-muted:#667085;--agr-label:#344054;
+  --agr-green:#143028;--agr-yellow:#F0D24A;--agr-yellow-hover:#E6C63C;--agr-yellow-tint:#FEF6D3;
+  --agr-success-bg:#ECFDF3;--agr-success:#067647;--agr-warn-bg:#FFFAEB;--agr-warn:#B54708;
+  --agr-info-bg:#EFF8FF;--agr-info:#175CD3;--agr-danger-bg:#FEF3F2;--agr-danger:#B42318;--agr-danger-btn:#D92D20;
+  --agr-neutral-bg:#F2F4F7;--agr-neutral:#344054;
+  --agr-creator-bg:#FFF6E5;--agr-creator:#DC6803;--agr-creator-text:#B54708;
+  --agr-matt-bg:#EFF8FF;--agr-matt:#1570EF;--agr-matt-text:#175CD3;
+  --agr-adam-bg:#F4F3FF;--agr-adam:#6938EF;--agr-adam-text:#6938EF;
+  --agr-sender-bg:#F2F4F7;--agr-sender:#475467;
+  --agr-radius:8px;--agr-radius-lg:12px;--agr-shadow:0 1px 2px rgba(16,24,40,.05);
+  --agr-focus:0 0 0 4px rgba(20,48,40,.14);
+  color:var(--agr-text);font-family:var(--sans);font-size:15px;line-height:1.5;
+}
+body:has(.agr-admin),body:has(.agr-sign),body:has(.agr-recip){background:#F5F6F8}
+.agr-focus a:focus-visible,.agr-focus button:focus-visible,.agr-focus input:focus-visible,.agr-focus select:focus-visible,.agr-focus textarea:focus-visible,.agr-focus canvas:focus-visible,.agr-focus summary:focus-visible{outline:2px solid #143028;outline-offset:2px}
+.agr-admin h1,.agr-sales h1,.agr-sign h1{margin:0 0 8px;color:#101828;font:600 28px/1.2 var(--sans);letter-spacing:-.02em}
+.agr-admin{max-width:1120px}
+.agr-lead,.agr-section-desc{max-width:46rem;margin:0 0 16px;color:#475467;font:400 14px/1.45 var(--sans)}
+.agr-admin p,.agr-sign p{color:#475467}
 .agr-table{width:100%;border-collapse:collapse;background:#fff}
-.agr-table th,.agr-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-.agr-table th{font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.agr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
-.agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid #143028;background:#F0D24A;color:#143028;text-decoration:none;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-.agr-actions a:hover,.agr-actions button:hover,.agr-btn:hover{background:#D4B63A;color:#143028;border-color:#143028}
-.agr-actions a.sec,.agr-btn.sec{background:#fff;color:#143028;border:1px solid #143028}
-.agr-actions a.sec:hover,.agr-btn.sec:hover{background:#e7ece9;color:#143028}
-.agr-btn:disabled,.agr-btn.sec:disabled{background:#e6e8ea;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
-.agr-btn.danger,.agr-reject{background:#a32020;color:#fff;border-color:#a32020}
-.agr-btn.danger:hover,.agr-reject:hover{background:#7e1818;color:#fff;border-color:#7e1818}
-.agr-focus .agr-btn:focus-visible,.agr-focus .agr-actions a:focus-visible{outline:3px solid #143028;outline-offset:2px}
-.agr-sign{--header-cta-bg:#F0D24A;--header-cta-ink:#143028;--header-cta-hover:#D4B63A;--header-cta-hover-border:#C9AB30}
-.agr-sign .header-cta,.agr-sign #agr-next,.agr-sign #agr-adopt-btn{background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg);border-radius:999px}
-.agr-sign .header-cta:hover,.agr-sign #agr-next:hover,.agr-sign #agr-adopt-btn:hover{background:var(--header-cta-hover);color:var(--header-cta-ink);border-color:var(--header-cta-hover-border)}
-.agr-focus .agr-sign .header-cta:focus-visible,.agr-focus .agr-sign #agr-next:focus-visible,.agr-focus .agr-sign #agr-adopt-btn:focus-visible{outline:2px solid var(--header-cta-ink);outline-offset:3px}
-.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled,.agr-sign #agr-finish:disabled{opacity:1;background:#e6e8ea;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
-.agr-sign #agr-count.ready{color:#176b3a;font-weight:600}
-.agr-sign #agr-finish.ready{background:#176b3a;color:#fff;border-color:#176b3a;opacity:1}
-.agr-sign #agr-finish.signing:disabled{opacity:1;background:#176b3a;color:#fff;border-color:#176b3a;cursor:wait}
-.agr-signing{margin-top:10px}
+.agr-table th,.agr-table td{text-align:left;padding:12px 16px;border-bottom:1px solid #E4E7EC;vertical-align:middle;color:#101828;font:400 14px/1.4 var(--sans)}
+.agr-table th{background:#F9FAFB;color:#475467;font:500 13px/1.3 var(--sans);letter-spacing:0;text-transform:none}
+.agr-table tbody tr:hover{background:#F9FAFB}
+.agr-table a{color:#143028;font-weight:600;text-decoration:none}
+.agr-table a:hover{text-decoration:underline}
+.agr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:8px;border:1px solid rgba(16,24,40,.08);background:#F0D24A;color:#101828;text-decoration:none;font:600 15px/1 var(--sans);letter-spacing:0;text-transform:none;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-actions a:hover,.agr-actions button:hover,.agr-btn:hover{background:#E6C63C;color:#101828;border-color:rgba(16,24,40,.08)}
+.agr-actions a.sec,.agr-btn.sec{margin:0;background:#fff;color:#344054;border:1px solid #D0D5DD;box-shadow:none;letter-spacing:0;text-transform:none}
+.agr-actions a.sec:hover,.agr-btn.sec:hover{background:#F9FAFB;color:#101828;border-color:#98A2B3}
+.agr-btn.tertiary{background:transparent;border-color:transparent;color:#143028;box-shadow:none}
+.agr-btn:disabled,.agr-btn.sec:disabled{background:#F2F4F7;color:#98A2B3;border-color:#E4E7EC;cursor:not-allowed;box-shadow:none}
+.agr-btn.danger,.agr-reject{background:#D92D20;color:#fff;border-color:#D92D20}
+.agr-btn.danger:hover,.agr-reject:hover{background:#B42318;color:#fff;border-color:#B42318}
+.agr-approve{background:#067647;color:#fff;border-color:#067647}
+.agr-approve:hover{background:#05603A;color:#fff}
+.agr-sign{--header-cta-bg:#F0D24A;--header-cta-ink:#101828;--header-cta-hover:#E6C63C;--header-cta-hover-border:#E6C63C}
+.agr-sign .header-cta,.agr-sign #agr-next,.agr-sign #agr-adopt-btn{background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:rgba(16,24,40,.08);border-radius:8px}
+.agr-sign .header-cta:hover,.agr-sign #agr-next:hover,.agr-sign #agr-adopt-btn:hover{background:var(--header-cta-hover);color:var(--header-cta-ink)}
+.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled,.agr-sign #agr-finish:disabled{opacity:1;background:#F2F4F7;color:#98A2B3;border-color:#E4E7EC;cursor:not-allowed}
+.agr-sign #agr-count.ready{color:#067647;font-weight:600}
+.agr-sign #agr-finish.ready{background:#067647;color:#fff;border-color:#067647;opacity:1}
+.agr-sign #agr-finish.signing:disabled{opacity:1;background:#067647;color:#fff;border-color:#067647;cursor:wait}
+.agr-signing{margin-top:8px}
 .agr-signing[hidden]{display:none}
-.agr-signing-bar{height:10px;border-radius:999px;background:#d5ddd8;border:1px solid #8aa094;overflow:hidden}
-.agr-signing-bar::before{content:"";display:block;height:100%;width:42%;border-radius:999px;background:#176b3a;animation:agr-signing-slide 1.1s linear infinite}
-.agr-signing p{margin:8px 0 0;color:var(--ink);font:400 14px/1.4 var(--sans)}
+.agr-signing-bar{height:6px;border-radius:999px;background:#E4E7EC;overflow:hidden}
+.agr-signing-bar::before{content:"";display:block;height:100%;width:42%;border-radius:999px;background:#067647;animation:agr-signing-slide 1.1s linear infinite}
+.agr-signing p{margin:8px 0 0;color:#475467;font:400 14px/1.4 var(--sans)}
 @keyframes agr-signing-slide{from{transform:translateX(-10%)}to{transform:translateX(250%)}}
-.agr-form{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px;max-width:1080px}
+.agr-form{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:none}
 .agr-form .wide{grid-column:1/-1}
-.agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
+.agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px;grid-column:1/-1}
 .agr-fields[hidden]{display:none}
 .agr-fields .wide{grid-column:1/-1}
-.agr-form input,.agr-form textarea,.agr-form select,.agr-sign input,.agr-sign textarea,.agr-field-tools input,.agr-field-tools select,.agr-field-props input,.agr-field-props select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:2px solid #8a8680;border-radius:8px;background:#fff;color:#0d0d0c}
-.agr-form label span,.agr-sign label span,.agr-field-tools label,.agr-field-props label{color:#0d0d0c;font-weight:600}
-.agr-sales h2,.agr-form h2,.agr-sign h2,.agr-note h2{color:#0d0d0c;font-weight:650}
-.agr-note{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.agr-form input,.agr-form textarea,.agr-form select,.agr-sign input,.agr-sign textarea,.agr-field-tools input,.agr-field-tools select,.agr-field-props input,.agr-field-props select,.agr-admin input:not([type=checkbox]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=button]),.agr-admin textarea,.agr-admin select{width:100%;min-height:44px;font:400 15px/1.4 var(--sans);padding:10px 12px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;color:#101828}
+.agr-form textarea,.agr-admin textarea,.agr-sign textarea{min-height:96px}
+.agr-form input:hover,.agr-form textarea:hover,.agr-form select:hover,.agr-admin input:hover,.agr-admin textarea:hover,.agr-admin select:hover,.agr-sign input:hover,.agr-sign textarea:hover{border-color:#98A2B3}
+.agr-form input:focus,.agr-form textarea:focus,.agr-form select:focus,.agr-admin input:focus,.agr-admin textarea:focus,.agr-admin select:focus,.agr-sign input:focus,.agr-sign textarea:focus{border-color:#143028;box-shadow:0 0 0 4px rgba(20,48,40,.14);outline:none}
+.agr-form input::placeholder,.agr-admin input::placeholder,.agr-sign input::placeholder{color:#667085}
+.agr-admin label>span,.agr-sign label>span,.agr-field-tools label,.agr-field-props label,.agr-form label>span{display:block;margin:0 0 6px;color:#344054;font:500 14px/1.35 var(--sans);letter-spacing:0;text-transform:none}
+.agr-req{display:inline;color:#B42318;font-weight:600}
+.agr-form input.agr-missing,.agr-form select.agr-missing,.agr-form textarea.agr-missing,.agr-admin input.agr-missing,.agr-admin select.agr-missing,.agr-admin textarea.agr-missing,.agr-sign input.agr-missing{background:#fff;border-color:#D0D5DD}
+.agr-form input.agr-filled,.agr-admin input.agr-filled,.agr-sign input.agr-filled{background:#fff;border-color:#D0D5DD}
+.agr-check{display:flex;gap:8px;align-items:flex-start;text-transform:none;letter-spacing:0}
+.agr-check input,.agr-admin .agr-form input[type=checkbox],.agr-admin input[type=checkbox]{width:18px;height:18px;min-width:18px;min-height:18px;margin:2px 0 0;padding:0;accent-color:#143028;flex:none}
+.agr-check span{display:inline;margin:0;text-transform:none;letter-spacing:0;font:400 15px/1.45 var(--sans);color:#101828}
+.agr-note{margin:16px 0;padding:0;border:0}
 .agr-tl{list-style:none;margin:0;padding:0}
-.agr-tl li{padding:10px 0;border-top:1px solid var(--line)}
-.agr-tl time{display:block;color:var(--muted);font-size:13px}
-.agr-doc{white-space:pre-wrap;background:#fff;border:1px solid var(--line);padding:18px;margin:0 0 18px}
-.agr-guide{position:sticky;top:0;z-index:3;background:#fff;border:1px solid var(--line);padding:12px;margin:0 0 16px}
-.agr-guide .agr-form{max-width:none}
-.agr-guide-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.agr-tag{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:2px 4px;padding:6px 10px;border:1px solid #0d0d0c;background:#ffe566;color:#0d0d0c;font:600 14px/1.2 var(--sans);cursor:pointer;vertical-align:middle}
-.agr-tag.done{background:#fff;font:600 22px/1.1 "Segoe Script","Snell Roundhand","Brush Script MT",cursive}
-.agr-tag.wait{background:#eceae4;color:#5c5852;border-color:#b3aea5;cursor:default}
+.agr-tl li{padding:12px 0;border-top:1px solid #E4E7EC}
+.agr-tl time{display:block;color:#667085;font-size:13px}
+.agr-doc{white-space:pre-wrap;background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:16px;margin:0 0 16px}
+.agr-guide{position:sticky;top:72px;z-index:4;background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:12px 16px;margin:0 0 16px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-guide-bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.agr-guide-bar #agr-count{margin:0;color:#475467;font:500 14px/1.3 var(--sans);white-space:nowrap}
+.agr-progress{flex:1;min-width:120px;height:8px;border-radius:999px;background:#D0D5DD;overflow:hidden}
+.agr-progress>span{display:block;height:100%;width:0;background:#143028}
+.agr-tag{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin:2px 4px;padding:6px 10px;border:1px solid #DC6803;background:#FFF6E5;color:#B54708;font:600 14px/1.2 var(--sans);cursor:pointer}
+.agr-tag.done{background:#ECFDF3;border-color:#067647;color:#067647}
+.agr-tag.wait{background:#F2F4F7;color:#475467;border-color:#D0D5DD;cursor:default}
 .agr-tag img,.agr-ink{max-height:42px;max-width:180px;display:inline-block;vertical-align:middle}
-.agr-adopt{border:1px solid var(--line);padding:12px;margin:0 0 16px;background:#fff}
-.agr-adopt h2{font:500 20px/1.25 var(--sans);margin:0 0 10px}
-.agr-preview{min-height:64px;border:1px solid var(--line);padding:8px 12px;margin:0 0 10px;font:600 32px/1.2 "Segoe Script","Snell Roundhand","Brush Script MT",cursive}
+.agr-adopt{border:0;padding:0;margin:0;background:transparent}
+.agr-preview{min-height:72px;border:1px solid #E4E7EC;border-radius:8px;padding:12px;margin:0 0 12px;background:#F9FAFB;color:#101828;font:italic 500 32px/1.2 "Segoe Script","Snell Roundhand","Apple Chancery","Brush Script MT","Noto Serif",Georgia,cursive}
 .agr-preview img{max-height:56px;max-width:100%}
 .agr-init-pad{height:120px}
-.agr-focus .agr-tag:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
-@media (max-width:720px){.agr-guide{position:sticky;top:0}.agr-tag{width:100%;margin:8px 0}}
-.agr-sign{max-width:760px;margin:0 auto;padding:28px var(--gut) 64px}
-.agr-sign h1{margin-bottom:12px}
-.agr-pad{width:100%;height:160px;border:1px solid var(--stone);background:#fff;touch-action:none;display:block}
+.agr-sign{max-width:760px;margin:0 auto;padding:24px var(--gut) 64px}
+.agr-pad{width:100%;height:160px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;touch-action:none;display:block}
 .agr-pad[hidden],.agr-draw-actions[hidden]{display:none}
-.agr-check{display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0}
-.agr-check input{width:auto;margin-top:4px}
-.agr-check span{text-transform:none;letter-spacing:0;font:400 15px/1.5 var(--sans);color:var(--ink)}
-body:has(.agr-recip-head){background:#F5F5F5}
 .agr-sr{position:absolute;left:-999px}
-.agr-recip-head{position:sticky;top:0;z-index:6;display:flex;gap:12px;align-items:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
-.agr-recip-logo{display:block;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase}
+.agr-recip-head{position:sticky;top:0;z-index:6;display:flex;gap:12px;align-items:center;background:#fff;border-bottom:1px solid #E4E7EC;padding:12px 16px}
+.agr-recip-logo{display:block;color:#667085;font:500 12px/1.2 var(--sans);letter-spacing:0;text-transform:none}
 .agr-recip-title{min-width:0;flex:1}
-.agr-recip-title strong{display:block;font:600 15px/1.3 var(--sans)}
-.agr-recip-title span{color:#5c5852;font:400 12px/1.3 var(--sans)}
-.agr-burger,.agr-side-close{min-width:42px;min-height:42px;border:1px solid #ddd;background:#fff;border-radius:8px;cursor:pointer}
+.agr-recip-title strong{display:block;color:#101828;font:600 15px/1.3 var(--sans)}
+.agr-recip-title span{color:#475467;font:400 13px/1.3 var(--sans)}
+.agr-burger,.agr-side-close{min-width:44px;min-height:44px;border:1px solid #D0D5DD;background:#fff;border-radius:8px;cursor:pointer;color:#344054}
 .agr-avatars{display:flex;align-items:center}
-.agr-avatar{position:relative;width:34px;height:34px;margin-left:-8px;border-radius:999px;background:#143028;color:#fff;display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--sans);border:2px solid #fff}
-.agr-avatar-card{display:none;position:absolute;right:0;top:40px;width:220px;background:#fff;color:#0d0d0c;border:1px solid #ddd;border-radius:10px;padding:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:8;font:400 12px/1.4 var(--sans)}
+.agr-avatar{position:relative;width:32px;height:32px;margin-left:-6px;border-radius:999px;background:#FFF6E5;color:#B54708;display:inline-flex;align-items:center;justify-content:center;font:600 11px/1 var(--sans);border:2px solid #DC6803}
+.agr-avatar[data-role="matt"]{background:#EFF8FF;color:#175CD3;border-color:#1570EF}
+.agr-avatar[data-role="adam"]{background:#F4F3FF;color:#6938EF;border-color:#6938EF}
+.agr-avatar span[aria-hidden="true"]{color:inherit;font:600 11px/1 var(--sans)}
+.agr-avatar-card{display:none;position:absolute;right:0;top:40px;width:220px;background:#fff;color:#101828;border:1px solid #E4E7EC;border-radius:12px;padding:12px;box-shadow:0 8px 24px rgba(16,24,40,.12);z-index:8;font:400 12px/1.4 var(--sans)}
 .agr-avatar-card strong,.agr-avatar-card span{display:block}
 .agr-avatar:hover .agr-avatar-card,.agr-avatar:focus .agr-avatar-card,.agr-avatar:focus-within .agr-avatar-card{display:block}
 .agr-more{position:relative}
-.agr-more summary{cursor:pointer;list-style:none;border:1px solid #ddd;border-radius:999px;padding:8px 12px;background:#fff;font:500 12px/1 var(--sans)}
-.agr-more-menu{position:absolute;right:0;top:40px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:8px;display:grid;gap:6px;min-width:140px;z-index:8}
-.agr-more-menu a,.agr-more-menu button,.agr-more-menu span{font:500 13px/1.2 var(--sans);background:none;border:0;text-align:left;padding:6px;color:#0d0d0c}
-.agr-final-bar{display:flex;gap:12px;align-items:center;justify-content:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
-.agr-final-bar p{margin:0;font:400 13px/1.4 var(--sans);color:#3d4a40}
-.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:1px solid #8a8680;background:#e6e8ea;color:#3f3c38;font:600 12px/1 var(--sans);text-decoration:none}
-.agr-final-dl.on{background:#176b3a;color:#fff;border-color:#176b3a}
-.agr-final-dl:disabled{opacity:1;cursor:not-allowed;background:#e6e8ea;color:#3f3c38}
+.agr-more summary{cursor:pointer;list-style:none;border:1px solid #D0D5DD;border-radius:8px;padding:10px 12px;background:#fff;color:#344054;font:600 14px/1 var(--sans)}
+.agr-more-menu{position:absolute;right:0;top:48px;background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:8px;display:grid;gap:4px;min-width:160px;z-index:8;box-shadow:0 8px 24px rgba(16,24,40,.08)}
+.agr-more-menu a,.agr-more-menu button,.agr-more-menu span{font:500 14px/1.2 var(--sans);background:none;border:0;text-align:left;padding:8px;color:#101828}
+.agr-final-bar{display:flex;gap:12px;align-items:center;justify-content:center;background:#fff;border-bottom:1px solid #E4E7EC;padding:10px 16px}
+.agr-final-bar p{margin:0;font:400 14px/1.4 var(--sans);color:#475467}
+.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:8px;border:1px solid #E4E7EC;background:#F2F4F7;color:#98A2B3;font:600 14px/1 var(--sans);text-decoration:none}
+.agr-final-dl.on{background:#067647;color:#fff;border-color:#067647}
+.agr-final-dl:disabled{opacity:1;cursor:not-allowed}
 .agr-sign.agr-recip{max-width:none;padding:16px 16px 96px;background:transparent}
-.agr-side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;border-right:1px solid #e6e6e6;padding:16px;overflow:auto;z-index:7}
+.agr-side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;border-right:1px solid #E4E7EC;padding:16px;overflow:auto;z-index:7}
 .agr-side[hidden]{display:none}
 .agr-side-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.agr-thumb{display:block;width:100%;border:0;border-right:4px solid transparent;background:#fff;padding:8px;margin:0 0 8px;cursor:pointer;text-align:left}
-.agr-thumb.on{background:#ececec;border-right-color:#176b3a}
+.agr-thumb{display:block;width:100%;border:0;border-right:2px solid transparent;background:#fff;padding:8px;margin:0 0 8px;cursor:pointer;text-align:left}
+.agr-thumb.on{background:#F9FAFB;border-right-color:#143028}
 .agr-thumb img{display:block;width:100%;height:auto;background:#fff}
-.agr-page-block{max-width:816px;margin:0 auto 22px}
-.agr-page-label{margin:0 0 6px;color:#5c5852;font:500 12px/1.3 var(--sans)}
-.agr-pdf-page{position:relative;margin:0;background:#fff;border:1px solid #e4e4e4;width:100%}
+.agr-page-block{max-width:816px;margin:0 auto 24px}
+.agr-page-label{margin:0 0 8px;color:#667085;font:500 13px/1.3 var(--sans)}
+.agr-pdf-page{position:relative;margin:0;background:#fff;border:1px solid #E4E7EC;border-radius:4px;width:100%;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06)}
 .agr-pdf-page>img,.agr-pdf-page>canvas{display:block;width:100%;height:auto}
 .agr-pdf-page>canvas[hidden]{display:none}
 .agr-pdf-tags{position:absolute;inset:0}
 .agr-doc-tag,.agr-doc-field{position:absolute;margin:0;min-height:0;padding:0 2px;box-sizing:border-box;overflow:hidden}
 .agr-doc-ink,.agr-doc-date,.agr-doc-text{overflow:visible}
-.agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#F0D24A;color:#143028;border:2px solid #143028;font:600 11px/1.1 var(--sans);cursor:pointer;overflow:visible}
-.agr-doc-tag[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
-.agr-doc-tag[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
-.agr-doc-tag.current{outline:3px solid #143028;outline-offset:2px;z-index:2}
-.agr-doc-tag.current::after{content:"";position:absolute;left:-14px;top:50%;margin-top:-7px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:10px solid #F0D24A;filter:drop-shadow(-1px 0 0 #143028)}
-.agr-doc-tag.done{background:#e5f4ea;border-color:#176b3a;color:#143028}
+.agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#FFF6E5;color:#B54708;border:1.5px solid #DC6803;border-radius:4px;font:600 11px/1.1 var(--sans);cursor:pointer;overflow:visible}
+.agr-doc-tag[data-role="matt"]{background:#EFF8FF;border-color:#1570EF;color:#175CD3}
+.agr-doc-tag[data-role="adam"]{background:#F4F3FF;border-color:#6938EF;color:#6938EF}
+.agr-doc-tag.current{background:#FEF6D3;border-color:#143028;color:#101828;outline:2px solid #143028;outline-offset:2px;z-index:2}
+.agr-doc-tag.current::after{content:"";position:absolute;left:-12px;top:50%;margin-top:-6px;border-top:6px solid transparent;border-bottom:6px solid transparent;border-right:8px solid #F0D24A}
+.agr-doc-tag.done{background:#ECFDF3;border-color:#067647;color:#067647}
+.agr-doc-tag.done::before{content:"✓";margin-right:4px;font-weight:700}
 .agr-doc-tag.done img,.agr-doc-ink img{width:100%;height:100%;object-fit:contain;object-position:left bottom}
-.agr-doc-wait{background:#ececec;border:1px dashed #6d6a64;color:#3f3c38}
-.agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 12px/1.1 var(--sans);white-space:nowrap;overflow:visible}
+.agr-doc-tag.done:has(img)::before{display:none}
+.agr-doc-wait{background:#F2F4F7;border:1px dashed #D0D5DD;color:#475467}
+.agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#101828;font:500 12px/1.1 var(--sans);white-space:nowrap;overflow:visible}
 .agr-doc-text.cover{background:#fff;box-shadow:0 0 0 3px #fff}
-.agr-doc-date{padding:0 4px;border:1.5px solid #143028;background:#F0D24A;color:#143028;font:650 10px/1.1 var(--sans)}
-.agr-doc-date[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
-.agr-doc-date[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
-.agr-avatar span[aria-hidden="true"]{color:#fff;font:600 11px/1 var(--sans)}
-.agr-final-bar p{font-size:14px}
-.agr-sign.agr-recip{padding-bottom:120px}
-.agr-cal{width:10px;height:10px;border:1px solid #143028;border-radius:2px;display:inline-block;flex:none}
-.agr-doc-tag.done{background:transparent}
-@media (max-width:720px){
-  .agr-final-bar{position:fixed;left:0;right:0;bottom:0;z-index:6;border-top:1px solid #e6e6e6;border-bottom:0;padding:12px 16px}
-  .agr-sign.agr-recip{padding-bottom:140px}
-  .agr-recip-head{flex-wrap:wrap}
-  .agr-page-block{max-width:none}
-}
-.agr-field-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 12px}
-.agr-field-box{position:absolute;border:2px solid #143028;background:#F0D24A;color:#143028;font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden}
-.agr-field-box[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
-.agr-field-box[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
-.agr-field-box[data-role="sender"]{background:#e7ece9;border-color:#3f3c38;color:#0d0d0c}
-.agr-field-box.selected{outline:3px solid #0d0d0c;outline-offset:2px}
-.agr-drag{cursor:grab;margin-right:4px}
-.agr-resize{position:absolute;right:0;bottom:0;width:10px;height:10px;background:#fff;border:1px solid #0d0d0c;cursor:nwse-resize}
-.agr-field-props{border:1px solid var(--line);background:#fff;padding:12px;margin:0 0 12px;display:grid;gap:8px;max-width:420px}
+.agr-doc-date{padding:0 6px;border:1px solid #DC6803;border-radius:4px;background:#FFF6E5;color:#B54708;font:600 10px/1.1 var(--sans)}
+.agr-doc-date[data-role="matt"]{background:#EFF8FF;border-color:#1570EF;color:#175CD3}
+.agr-doc-date[data-role="adam"]{background:#F4F3FF;border-color:#6938EF;color:#6938EF}
+.agr-field-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 16px}
+.agr-field-box{position:absolute;border:1.5px solid #DC6803;background:#FFF6E5;color:#B54708;font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden;border-radius:4px}
+.agr-field-box[data-role="matt"]{background:#EFF8FF;border-color:#1570EF;color:#175CD3}
+.agr-field-box[data-role="adam"]{background:#F4F3FF;border-color:#6938EF;color:#6938EF}
+.agr-field-box[data-role="sender"]{background:#F2F4F7;border-color:#475467;color:#475467}
+.agr-field-box.selected{outline:2px solid #143028;outline-offset:2px}
+.agr-resize{position:absolute;right:0;bottom:0;width:10px;height:10px;background:#fff;border:1px solid #143028;cursor:nwse-resize}
+.agr-field-props{border:1px solid #E4E7EC;background:#fff;border-radius:12px;padding:16px;margin:0 0 16px;display:grid;gap:8px;max-width:420px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
 .agr-field-props[hidden]{display:none}
-.agr-stepper{display:flex;gap:8px;flex-wrap:wrap;list-style:none;padding:0;margin:0}
-.agr-stepper li{display:flex;align-items:center;gap:8px;padding:8px 12px;border:2px solid #8a8680;background:#fff;color:#143028;font:650 14px/1.2 var(--sans)}
-.agr-stepper li span{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:2px solid #8a8680;border-radius:999px;background:#fff;color:#143028;font:700 12px/1 var(--sans)}
-.agr-stepper li.done{background:#176b3a;border-color:#176b3a;color:#fff}
-.agr-stepper li.done span{background:#fff;border-color:#fff;color:#176b3a}
-.agr-stepper li.current{background:#F0D24A;border-color:#143028;color:#143028}
-.agr-stepper li.current span{background:#143028;border-color:#143028;color:#fff}
-.agr-var{display:inline-block;margin-left:8px;padding:1px 7px;background:#fff;color:#143028;font:700 13px/1.3 var(--sans)}
-.agr-block>h2 .agr-var{background:#fff;color:#143028}
-.agr-approve{background:#176b3a;color:#fff;border-color:#176b3a}
-.agr-approve:hover{background:#11552e;color:#fff}
-.agr-reject{background:#a32020;color:#fff;border-color:#a32020}
-.agr-field-box:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
+.agr-stepper{display:flex;align-items:flex-start;gap:0;list-style:none;padding:0;margin:0 0 8px}
+.agr-stepper li{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;color:#667085;font:500 13px/1.3 var(--sans);text-align:center}
+.agr-stepper li:not(:last-child)::after{content:"";position:absolute;top:13px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:#E4E7EC}
+.agr-stepper li.done:not(:last-child)::after{background:#067647}
+.agr-step-mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;border:1.5px solid #D0D5DD;background:#fff;color:#667085;font:600 13px/1 var(--sans);position:relative;z-index:1}
+.agr-stepper li.done .agr-step-mark{background:#067647;border-color:#067647;color:#fff}
+.agr-stepper li.current .agr-step-mark{background:#F0D24A;border-color:#F0D24A;color:#101828}
+.agr-stepper li.current{color:#101828;font-weight:600}
+.agr-stepper li.done{color:#067647}
+.agr-var{margin-left:6px;color:#667085;font:500 14px/1.3 var(--sans)}
 .agr-skip{position:absolute;left:-999px}
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
-.agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-.agr-rep h2{font:500 20px/1.25 var(--sans);letter-spacing:-.02em;margin:32px 0 12px}
-.agr-rep .agr-btn{border-radius:6px}
-.agr-rep-body .top nav a,.agr-rep-body .top a.l,.agr-rep-body .top button.l{border-radius:6px}
-.agr-totals td{font:500 28px/1.15 var(--sans);letter-spacing:-.03em}
-.agr-rep .agr-form{margin:0 0 8px}
-.agr-copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 16px}
+.agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.agr-copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
 .agr-copy input{flex:1;min-width:16rem}
-.agr-linkrow{padding:12px 0;border-top:1px solid var(--line)}
+.agr-linkrow{padding:12px 0;border-top:1px solid #E4E7EC}
 .agr-linkrow p{margin:0 0 6px}
-
-.agr-sales>h1{margin-bottom:20px}
-.agr-sales-tabs{display:flex;gap:4px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 24px}
-.agr-sales-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:10px 2px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--muted);text-decoration:none;font:500 14px/1.3 var(--sans)}
-.agr-sales-tabs a:hover{color:var(--ink)}
-.agr-sales-tabs a[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
-.agr-focus .agr-sales-tabs a:focus-visible,.agr-sales-panel:focus-visible,.agr-rate-scroll:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
+.agr-sales-tabs{display:flex;gap:4px 24px;flex-wrap:wrap;border-bottom:1px solid #E4E7EC;margin:0 0 24px}
+.agr-sales-tabs a{display:inline-flex;align-items:center;min-height:44px;padding:10px 2px;margin-bottom:-1px;border-bottom:2px solid transparent;color:#475467;text-decoration:none;font:500 14px/1.3 var(--sans)}
+.agr-sales-tabs a:hover{color:#101828}
+.agr-sales-tabs a[aria-selected="true"],.agr-sales-tabs a[aria-current="page"],.agr-sales-tabs a.on{color:#143028;border-bottom-color:#143028;font-weight:600}
 .agr-sales-panel[hidden]{display:none!important}
-.agr-sales h2{font:500 20px/1.25 var(--sans);letter-spacing:-.02em;margin:32px 0 12px}
-.agr-sales-panel>h2:first-child,.agr-rate-section:first-child>h2,.agr-sales-panel>.msg+h2{margin-top:0}
-.agr-rate-section+.agr-rate-section{margin-top:40px}
+.agr-rate-section+.agr-rate-section{margin-top:24px}
 .agr-rate-scroll{overflow-x:auto;max-width:100%}
 .agr-rate-table{display:table;min-width:620px}
-.agr-rate-table th[scope=row]{font:600 15px/1.5 var(--sans);letter-spacing:0;text-transform:none;color:var(--ink)}
-.agr-rate-table strong{font-weight:500}
-.agr-plan-intro{max-width:52rem;margin:0 0 18px;color:var(--ink);font:400 16px/1.5 var(--sans)}
-.agr-plan-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 8px}
-.agr-plan-card{background:#111110;color:#f7f5f1;border-radius:16px;padding:22px 20px 18px;min-width:0}
-.agr-plan-card h3{font:600 22px/1.25 var(--sans);margin:0 0 12px;color:#fff}
-.agr-plan-price{margin:0 0 6px;color:#f7f5f1;font:400 15px/1.3 var(--sans)}
-.agr-plan-amount{color:#f0c14b;font:600 28px/1.1 var(--sans);letter-spacing:-.03em}
-.agr-plan-commission{margin:0 0 14px;color:#f7f5f1;font:400 14px/1.45 var(--sans)}
-.agr-plan-commission strong{color:#f0c14b;font-weight:600}
-.agr-plan-card ul{margin:0;padding:14px 0 0 18px;border-top:1px solid rgba(247,245,241,.18)}
-.agr-plan-card li{margin:0 0 8px;color:#f7f5f1;font:400 14px/1.45 var(--sans)}
-.agr-plan-card li::marker{color:#f0c14b}
-@media(max-width:720px){.agr-plan-cards{grid-template-columns:1fr;gap:14px}.agr-sales-tabs{gap:0 18px}.agr-plan-amount{font-size:26px}}
-
-@media(max-width:720px){
-.agr-rate-table{display:block;min-width:0}
-.agr-rate-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
-.agr-rate-table tbody{display:block}
-.agr-rate-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:12px;border-bottom:1px solid var(--line)}
-.agr-rate-table tbody th,.agr-rate-table tbody td{display:block;border:0;padding:0}
-.agr-rate-table td:first-of-type{text-align:right}
-.agr-rate-table td[data-label]{margin-top:6px}
-.agr-rate-table td[data-label]:before{content:attr(data-label);display:block;color:var(--muted);font:400 12px/1.4 var(--sans)}
-.agr-rate-table td[data-label]+td{text-align:right}
-}
-
-@media (max-width:720px){.agr-form{grid-template-columns:1fr}.agr-table{display:block;overflow-x:auto}.agr-deals,.agr-deals tbody,.agr-deals tr,.agr-deals td{display:block;width:100%}.agr-deals thead{display:none}.agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-deals td{border:0;padding:3px 0}.agr-deals td:before{content:attr(data-label);display:block;font:600 12px/1.4 var(--sans);color:#0d0d0c}.agr-totals{display:table;overflow:visible}.agr-totals td{font-size:22px}.agr-rep .agr-deals,.agr-rep .agr-deals tbody,.agr-rep .agr-deals tr,.agr-rep .agr-deals td{display:block;width:100%}.agr-rep .agr-deals thead{display:none}.agr-rep .agr-deals tr{padding:12px 0;border-bottom:1px solid var(--line)}.agr-rep .agr-deals td{border:0;padding:3px 0}.agr-rep .agr-deals td:before{content:attr(data-label);display:block;font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}}
-
-body:has(.agr-admin){background:#f3f4f6}
-.agr-admin{color:#14201c}
-.agr-admin h1{color:#143028;font-weight:700}
-.agr-admin .agr-lead,.agr-admin p{color:#24302c}
-.agr-admin .agr-plan-card p,.agr-admin .agr-plan-price,.agr-admin .agr-plan-commission{color:#f7f5f1}
-.agr-admin label span,.agr-admin .agr-field-tools label,.agr-admin .agr-field-props label{display:block;margin:0 0 6px;color:#143028;font:650 15px/1.35 var(--sans);letter-spacing:0;text-transform:none}
-.agr-admin .agr-form{max-width:1080px}
-.agr-admin input:not([type=checkbox]):not([type=hidden]):not([type=file]):not([type=submit]):not([type=button]),.agr-admin textarea,.agr-admin select,.agr-admin .agr-form input:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form textarea,.agr-admin .agr-form select,.agr-admin .agr-field-tools input:not([type=checkbox]),.agr-admin .agr-field-tools select,.agr-admin .agr-field-props input:not([type=checkbox]),.agr-admin .agr-field-props select{background:#fff;border:2px solid #8a8680;color:#14201c}
-.agr-admin input:focus-visible,.agr-admin textarea:focus-visible,.agr-admin select:focus-visible{outline:3px solid #143028;outline-offset:2px}
-.agr-send-btn{min-height:52px;padding:14px 28px;font-size:16px;letter-spacing:.04em}
-.agr-admin .agr-form input.agr-missing:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form select.agr-missing,.agr-admin .agr-form textarea.agr-missing,.agr-admin input.agr-missing,.agr-admin select.agr-missing,.agr-admin textarea.agr-missing{background:#fff4b8;border-color:#8a6d00}
-.agr-admin .agr-form input.agr-filled:not([type=checkbox]):not([type=hidden]):not([type=file]),.agr-admin .agr-form select.agr-filled,.agr-admin .agr-form textarea.agr-filled,.agr-admin input.agr-filled,.agr-admin select.agr-filled,.agr-admin textarea.agr-filled{background:#e5f4ea;border-color:#176b3a}
-.agr-send-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-.agr-send-grid .agr-block{margin:0}
-.agr-admin .agr-form input[type=checkbox],.agr-admin .agr-field-tools input[type=checkbox],.agr-admin .agr-field-props input[type=checkbox],.agr-check input{width:18px;height:18px;min-width:18px;margin:0;padding:0;accent-color:#143028;flex:none}
-.agr-admin .agr-form label:has(> input[type=checkbox]),.agr-admin .agr-field-tools label:has(> input[type=checkbox]),.agr-admin .agr-field-props label:has(> input[type=checkbox]),.agr-check{display:flex;align-items:flex-start;gap:8px;width:auto;max-width:42rem}
-.agr-block{margin:0 0 22px;background:#fff;border:1px solid #cfd5d2}
-.agr-block>h2,.agr-block>h1{margin:0;padding:12px 16px;background:#143028;color:#fff;font:650 18px/1.3 var(--sans)}
-.agr-block-body{padding:16px}
+.agr-rate-table th[scope=row]{font:500 14px/1.4 var(--sans);color:#101828;background:transparent}
+.agr-plan-intro{max-width:52rem;margin:0 0 16px;color:#475467;font:400 15px/1.5 var(--sans)}
+.agr-plan-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.agr-plan-card{display:block;width:100%;text-align:left;background:#fff;color:#101828;border:1px solid #E4E7EC;border-radius:12px;padding:16px;min-width:0;cursor:pointer;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-plan-card:hover{border-color:#98A2B3}
+.agr-plan-card[aria-checked="true"],.agr-plan-card.is-selected{border-color:#143028;background:#F3F7F5;box-shadow:0 0 0 1px #143028}
+.agr-plan-card h3,.agr-plan-card strong{display:block;margin:0 0 4px;color:#101828;font:600 15px/1.3 var(--sans)}
+.agr-plan-card>span,.agr-plan-price,.agr-plan-commission{display:block;margin-top:2px;color:#475467;font:400 13px/1.4 var(--sans)}
+.agr-plan-amount{display:inline;color:#101828;font:600 20px/1.2 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.agr-rate-section .agr-plan-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.agr-rate-section .agr-plan-card{cursor:default}
+.agr-plan-card ul{margin:12px 0 0;padding:12px 0 0 18px;border-top:1px solid #E4E7EC}
+.agr-plan-card li{margin:0 0 6px;color:#475467;font:400 13px/1.4 var(--sans)}
+.agr-block{margin:0 0 16px;background:#fff;border:1px solid #E4E7EC;border-radius:12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-block>h2,.agr-block>h1{margin:0;padding:16px 20px 0;background:transparent;color:#101828;font:600 17px/1.3 var(--sans)}
+.agr-block>h2+.agr-section-desc,.agr-block .agr-section-desc{margin:4px 20px 0}
+.agr-block-body{padding:16px 20px 20px}
 .agr-block .agr-form{max-width:none}
-.agr-admin .agr-table{background:#fff}
-.agr-admin .agr-table th{background:#143028;color:#fff;letter-spacing:0;text-transform:none;font:650 13px/1.3 var(--sans)}
-.agr-admin dt{font:650 14px/1.3 var(--sans);letter-spacing:0;text-transform:none;color:#143028}
-.agr-admin label span{letter-spacing:0;text-transform:none}
-.agr-status{display:inline-block;padding:3px 8px;font:650 13px/1.3 var(--sans);background:#e7ece9;color:#143028}
-.agr-status.signed,.agr-status.paid{background:#176b3a;color:#fff}
-.agr-status.pending,.agr-status.viewed,.agr-status.sent{background:#F0D24A;color:#143028}
-.agr-status.void,.agr-status.rejected{background:#a32020;color:#fff}
-.agr-totals td{background:#fff}
-.agr-sign-stage{display:grid;gap:16px;max-width:920px;margin:0 auto}
-.agr-consent,.agr-adopt,.agr-doc-stage{background:#fff;border:1px solid #cfd5d2}
-.agr-consent>h2,.agr-adopt>h2,.agr-doc-stage>h2{margin:0;padding:12px 16px;background:#143028;color:#fff;font:650 18px/1.3 var(--sans)}
-.agr-consent-body,.agr-adopt-body,.agr-doc-stage-body{padding:16px}
-.agr-adopt .agr-preview{background:#fff;border:1.5px solid #143028;color:#143028;min-height:72px}
-.agr-legend{display:flex;flex-wrap:wrap;gap:8px 14px;list-style:none;margin:0 0 14px;padding:0}
-.agr-legend li{display:flex;align-items:center;gap:6px;color:#14201c;font:600 13px/1.3 var(--sans)}
-.agr-swatch{width:16px;height:16px;border:2px solid #143028;background:#F0D24A;display:inline-block}
-.agr-swatch.matt{background:#d6e4ff;border-color:#1d4fbf}
-.agr-swatch.adam{background:#eadcff;border-color:#6b3fbf}
-.agr-swatch.done{background:#e5f4ea;border-color:#176b3a}
-.agr-swatch.wait{background:#ececec;border-style:dashed;border-color:#6d6a64}
-.agr-guide{background:#143028;border:0;color:#fff}
-.agr-guide .agr-check span,.agr-guide #agr-count,.agr-guide .agr-signing p{color:#fff}
-.agr-guide #agr-count.ready{color:#b7f0c8}
-.agr-sign .agr-guide #agr-next,.agr-sign #agr-adopt-btn{min-height:46px;padding:12px 18px;font-size:14px}
-.agr-sign label span{display:block;margin:0 0 6px;color:#143028;font:650 14px/1.3 var(--sans);letter-spacing:0;text-transform:none}
-.agr-sign .agr-check span{display:inline;margin:0;font:400 15px/1.45 var(--sans);color:#14201c}
-.agr-sign input:not([type=checkbox]):not([type=hidden]),.agr-sign textarea{border:2px solid #8a8680;background:#fff}
-.agr-sign input:focus-visible,.agr-sign textarea:focus-visible{outline:3px solid #143028;outline-offset:2px}
-.agr-sign input.agr-missing{background:#fff4b8;border-color:#8a6d00}
-.agr-sign input.agr-filled{background:#e5f4ea;border-color:#176b3a}
-.agr-focus .agr-sign #agr-finish:focus-visible,.agr-focus .agr-sign #agr-finish:focus{outline:3px solid #F0D24A;outline-offset:2px}
-.agr-doc-tag.done{background:#e5f4ea;border-color:#176b3a}
-.agr-recip{background:#f3f4f6}
-body:has(.agr-recip){background:#f3f4f6}
-@media (max-width:900px){.agr-send-grid{grid-template-columns:1fr}}
-@media (max-width:720px){.agr-admin .agr-form,.agr-form,.agr-fields{grid-template-columns:1fr;max-width:none}.agr-block-body,.agr-consent-body,.agr-adopt-body,.agr-doc-stage-body{padding:12px}}
+.agr-status{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font:500 12px/1.4 var(--sans);background:#F2F4F7;color:#344054}
+.agr-status.signed,.agr-status.paid,.agr-status.active{background:#ECFDF3;color:#067647}
+.agr-status.pending,.agr-status.viewed,.agr-status.sent,.agr-status.pending_approval{background:#FFFAEB;color:#B54708}
+.agr-status.void,.agr-status.rejected,.agr-status.past_due{background:#FEF3F2;color:#B42318}
+.agr-totals td{font:600 28px/1.15 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums;background:#fff}
+.agr-stat-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 16px}
+.agr-stat{background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:16px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-stat span{display:block;color:#667085;font:500 13px/1.3 var(--sans)}
+.agr-stat strong{display:block;margin-top:4px;color:#101828;font:600 28px/1.15 var(--sans);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.agr-stat em{display:block;margin-top:4px;color:#667085;font:400 12px/1.35 var(--sans);font-style:normal}
+.agr-sales-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
+.agr-sales-head h1{margin:0}
+.agr-payout-chip{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:8px 12px;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.agr-payout-chip form{margin:0}
+.agr-send-intro{margin:0 0 16px}
+.agr-send-intro h2{margin:0 0 4px;color:#101828;font:600 17px/1.3 var(--sans)}
+.agr-admin .empty,.agr-sign .empty{margin:0;padding:24px 8px;border:0;background:transparent;color:#667085;font:400 14px/1.45 var(--sans);text-align:center}
+.agr-actions{align-items:center}
+.agr-linkhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.agr-linkhead p{margin:0}
+.agr-linkhead .agr-linkmail{color:#667085;font-weight:400}
+.agr-dl{display:grid;grid-template-columns:160px minmax(0,1fr);gap:8px 16px;margin:0 0 16px}
+.agr-dl>div{display:contents}
+.agr-admin dt,.agr-dl dt{color:#667085;font:500 13px/1.4 var(--sans);letter-spacing:0;text-transform:none}
+.agr-admin dd,.agr-dl dd{margin:0;color:#101828;font:400 15px/1.4 var(--sans)}
+.agr-dl dd{margin:0;color:#101828;font:400 15px/1.4 var(--sans)}
+.agr-admin input[type=file]{width:100%;min-height:44px;padding:8px 12px;border:1px solid #D0D5DD;border-radius:8px;background:#fff;color:#344054;font:400 14px/1.4 var(--sans)}
+.agr-field-tools{align-items:end;padding:12px;background:#fff;border:1px solid #E4E7EC;border-radius:12px}
+.agr-consent .agr-check{align-items:flex-start}
+.agr-send-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:start}
+.agr-send-summary{position:sticky;top:16px}
+.agr-summary-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #E4E7EC;color:#475467;font:400 14px/1.4 var(--sans)}
+.agr-summary-row strong{color:#101828;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.agr-send-btn{width:100%;min-height:48px;margin-top:16px;font-size:15px}
+.agr-plan-select{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.agr-legend{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;margin:0 0 16px;padding:0}
+.agr-legend li{display:flex;align-items:center;gap:6px;color:#344054;font:500 13px/1.3 var(--sans)}
+.agr-swatch{width:12px;height:12px;border-radius:3px;border:1.5px solid #DC6803;background:#FFF6E5;display:inline-block}
+.agr-swatch.matt{background:#EFF8FF;border-color:#1570EF}
+.agr-swatch.adam{background:#F4F3FF;border-color:#6938EF}
+.agr-swatch.done{background:#ECFDF3;border-color:#067647}
+.agr-swatch.wait{background:#F2F4F7;border-color:#D0D5DD}
+.agr-consent{background:#fff;border:1px solid #E4E7EC;border-radius:12px;padding:16px;margin:0 0 16px}
+.agr-doc-stage{background:transparent;border:0}
+.agr-doc-stage>h2,.agr-consent h2{margin:0 0 8px;color:#101828;font:600 17px/1.3 var(--sans)}
+.agr-modal-backdrop{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.agr-modal-backdrop[hidden]{display:none}
+.agr-modal{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border:1px solid #E4E7EC;border-radius:12px;box-shadow:0 16px 40px rgba(16,24,40,.18);padding:20px}
+.agr-modal h2{margin:0 0 4px;color:#101828;font:600 20px/1.3 var(--sans)}
+.agr-tabs{display:flex;gap:16px;border-bottom:1px solid #E4E7EC;margin:16px 0}
+.agr-tabs button{border:0;background:transparent;padding:10px 2px;margin-bottom:-1px;border-bottom:2px solid transparent;color:#475467;font:500 14px/1.3 var(--sans);cursor:pointer}
+.agr-tabs button[aria-selected="true"]{color:#143028;border-bottom-color:#143028;font-weight:600}
+.agr-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media (max-width:980px){.agr-send-grid,.agr-stat-strip,.agr-plan-cards,.agr-rate-section .agr-plan-cards{grid-template-columns:1fr}.agr-send-summary{position:static}}
+@media (max-width:720px){
+  .agr-admin h1,.agr-sales h1{font-size:26px}
+  .agr-dl{grid-template-columns:1fr}
+  .agr-guide{top:0}
+  .agr-guide-bar{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+  .agr-guide-bar #agr-next,.agr-guide-bar #agr-count,.agr-guide-bar .agr-progress{grid-column:1/-1}
+  .agr-recip-head{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center}
+  .agr-avatars{grid-column:2}
+  .agr-more{grid-column:3;grid-row:1 / span 2;align-self:center}
+  .agr-form,.agr-fields,.agr-admin .agr-form{grid-template-columns:1fr}
+  .agr-table{display:block;overflow-x:auto}
+  .agr-deals,.agr-deals tbody,.agr-deals tr,.agr-deals td{display:block;width:100%}
+  .agr-deals thead{display:none}
+  .agr-deals tr{padding:12px 0;border-bottom:1px solid #E4E7EC}
+  .agr-deals td{border:0;padding:4px 0}
+  .agr-deals td:before{content:attr(data-label);display:block;font:500 12px/1.4 var(--sans);color:#667085}
+  .agr-final-bar{flex-wrap:wrap;justify-content:flex-start;padding:12px 16px}
+  .agr-sign.agr-recip{padding-bottom:48px}
+  .agr-recip-head{flex-wrap:wrap}
+  .agr-page-block{max-width:none}
+  .agr-stepper{flex-wrap:wrap;gap:12px}
+  .agr-stepper li{flex:1 1 40%}
+  .agr-stepper li:not(:last-child)::after{display:none}
+  .agr-rate-table{display:block;min-width:0}
+  .agr-rate-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .agr-rate-table tbody,.agr-rate-table tbody tr,.agr-rate-table tbody th,.agr-rate-table tbody td{display:block}
+  .agr-rate-table tbody tr{padding:12px 0;border-bottom:1px solid #E4E7EC}
+}
 `;
 
 const AGR_JS = `
@@ -513,7 +533,7 @@ const AGR_JS = `
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
-    ctx.font = '600 ' + size + 'px Helvetica, Arial, sans-serif';
+    ctx.font = 'italic 600 ' + size + 'px "Segoe Script","Snell Roundhand",Georgia,serif';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(text || ''), 16, height / 2);
     return cropCanvas(canvas);
@@ -717,8 +737,51 @@ const AGR_JS = `
     });
   }
   selects.forEach(function(sel){
-    sel.addEventListener('change', function(){ sync(sel); });
+    sel.addEventListener('change', function(){ sync(sel); syncCards(sel); syncSummary(sel.form); });
     sync(sel);
+    syncCards(sel);
+  });
+  function syncCards(sel){
+    var form = sel.form;
+    if (!form) return;
+    form.querySelectorAll('[data-agr-plan]').forEach(function(card){
+      var on = card.getAttribute('data-agr-plan') === sel.value;
+      card.classList.toggle('is-selected', on);
+      card.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  function syncSummary(form){
+    if (!form) return;
+    var sel = form.querySelector('select[data-agr-kind]');
+    var plans = {
+      base: ['Base Plan', '$399 + $99/mo', '$300'],
+      full: ['Full Business Suite', '$799 + $299/mo', '$600'],
+      premier: ['Premier Suite', '$1,999 + $499/mo', '$1,000'],
+      vendor: ['Vendor Creator Agreement', 'No website plan fee', 'None']
+    };
+    var plan = plans[sel && sel.value] || plans.base;
+    var set = function(id, value){ var el = document.getElementById(id); if (el) el.textContent = value; };
+    set('agr-sum-plan', plan[0]);
+    set('agr-sum-price', plan[1]);
+    set('agr-sum-comm', plan[2]);
+    var vendor = sel && sel.value === 'vendor';
+    var name = form.querySelector(vendor ? '[name="creator_name"]' : '[name="customer_name"]');
+    var email = form.querySelector(vendor ? '[name="creator_email"]' : '[name="customer_email"]');
+    var who = [name && name.value, email && email.value].filter(Boolean).join(', ');
+    set('agr-sum-who', who || 'Not entered yet');
+  }
+  document.querySelectorAll('[data-agr-plan]').forEach(function(card){
+    card.addEventListener('click', function(){
+      var form = card.closest('form');
+      var sel = form && form.querySelector('select[data-agr-kind]');
+      if (!sel) return;
+      sel.value = card.getAttribute('data-agr-plan');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  });
+  document.querySelectorAll('form.agr-send').forEach(function(form){
+    form.addEventListener('input', function(){ syncSummary(form); });
+    syncSummary(form);
   });
 })();
 
@@ -859,6 +922,8 @@ const AGR_JS = `
   var signatureField = document.getElementById('agr-signature');
   var initialsImageField = document.getElementById('agr-initials-image');
   var adoptedField = document.getElementById('agr-adopted');
+  var signPreview = document.getElementById('agr-sign-preview');
+  var initPreview = document.getElementById('agr-init-preview');
   var consent = form.querySelector('input[name="consent"]');
   var tags = Array.prototype.slice.call(root.querySelectorAll('.agr-doc-tag'));
   var done = {};
@@ -869,13 +934,15 @@ const AGR_JS = `
     var complete = req.filter(function(tag){ return done[tag.getAttribute('data-field-id')]; }).length;
     var readyTags = req.length > 0 && complete === req.length;
     if (count) {
-      count.textContent = (readyTags ? '✓ ' : '') + complete + ' of ' + req.length + ' required';
+      count.textContent = complete + ' of ' + req.length + ' required';
       count.classList.toggle('ready', readyTags);
     }
+    var progress = document.getElementById('agr-progress');
+    if (progress) progress.style.width = (req.length ? Math.round((complete / req.length) * 100) : 0) + '%';
     if (fieldsField) fieldsField.value = Object.keys(done).join(',');
     var ready = adopted && readyTags && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2;
     if (finish) { finish.disabled = !ready; finish.classList.toggle('ready', ready); finish.textContent = 'Sign'; }
-    var current = adopted ? nextOpen() : null;
+    var current = nextOpen();
     tags.forEach(function(tag){ tag.classList.toggle('current', tag === current); });
   }
   function placeTags(){
@@ -950,7 +1017,7 @@ const AGR_JS = `
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
-    ctx.font = '600 72px Helvetica, Arial, sans-serif';
+    ctx.font = 'italic 600 64px "Segoe Script","Snell Roundhand",Georgia,serif';
     ctx.fillText(String(text || ''), 16, height / 2 + 18);
     return cropCanvas(canvas);
   }
@@ -987,11 +1054,75 @@ const AGR_JS = `
     if (initialsFieldSafe()) document.getElementById('agr-initials').value = initials;
     if (adoptedField) adoptedField.value = '1';
     adopted = true;
+    var modal = document.getElementById('agr-adopt-modal');
+    if (modal) modal.hidden = true;
     refresh();
     var first = nextOpen();
     if (first) { first.scrollIntoView({ block: 'center' }); first.focus(); }
   });
+  var adoptModal = document.getElementById('agr-adopt-modal');
+  var adoptOpen = document.getElementById('agr-adopt-open');
+  var adoptClose = document.getElementById('agr-adopt-close');
+  var lastFocus = null;
+  function adoptFocusables(){
+    if (!adoptModal) return [];
+    return Array.prototype.slice.call(adoptModal.querySelectorAll('button, input, canvas, [href], select, textarea')).filter(function(el){ return !el.disabled && el.offsetParent !== null; });
+  }
+  function openAdopt(){
+    if (!adoptModal) return;
+    lastFocus = document.activeElement;
+    adoptModal.hidden = false;
+    if (nameInput) nameInput.focus();
+  }
+  function closeAdopt(){
+    if (!adoptModal) return;
+    adoptModal.hidden = true;
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  if (adoptOpen) adoptOpen.addEventListener('click', openAdopt);
+  if (adoptClose) adoptClose.addEventListener('click', closeAdopt);
+  if (adoptModal) adoptModal.addEventListener('keydown', function(e){
+    if (e.key === 'Escape') { e.preventDefault(); closeAdopt(); return; }
+    if (e.key !== 'Tab') return;
+    var items = adoptFocusables();
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  var typeTab = document.getElementById('agr-tab-type');
+  var drawTab = document.getElementById('agr-tab-draw');
+  function setAdoptTab(draw){
+    var typePane = document.getElementById('agr-adopt-type');
+    var drawPane = document.getElementById('agr-adopt-draw');
+    if (typePane) typePane.hidden = !!draw;
+    if (drawPane) drawPane.hidden = !draw;
+    if (typeTab) typeTab.setAttribute('aria-selected', draw ? 'false' : 'true');
+    if (drawTab) drawTab.setAttribute('aria-selected', draw ? 'true' : 'false');
+    if (draw) {
+      var pad = document.getElementById('agr-pad');
+      var initPad = document.getElementById('agr-init-pad');
+      if (pad) pad.hidden = false;
+      if (initPad) initPad.hidden = false;
+    }
+  }
+  if (typeTab) typeTab.addEventListener('click', function(){ setAdoptTab(false); });
+  if (drawTab) drawTab.addEventListener('click', function(){ setAdoptTab(true); });
   function initialsFieldSafe(){ return document.getElementById('agr-initials'); }
+  function currentInitials(){
+    var typed = initialsInput ? String(initialsInput.value || '').trim().toUpperCase().replace(/[^A-Z]/g, '') : '';
+    if (typed) return typed.slice(0, 6);
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    return name.split(/\\s+/).map(function(part){ return part.charAt(0).toUpperCase(); }).join('').slice(0, 6);
+  }
+  function refreshPreview(){
+    var name = nameInput ? String(nameInput.value || '').trim() : '';
+    if (signPreview) signPreview.textContent = name;
+    if (initPreview) initPreview.textContent = currentInitials();
+  }
+  if (nameInput) nameInput.addEventListener('input', refreshPreview);
+  if (initialsInput) initialsInput.addEventListener('input', refreshPreview);
+  refreshPreview();
   if (consent) consent.addEventListener('change', refresh);
   var signing = false;
   form.addEventListener('submit', function(e){
@@ -1676,27 +1807,50 @@ function agrPostedOn(value) {
 }
 function agrSendStepperHtml() {
   return `<ol class="agr-stepper" aria-label="Send workflow">
-      <li class="current"><span>1</span> Add recipients</li>
-      <li><span>2</span> Review document</li>
-      <li><span>3</span> Submit for approval</li>
-      <li><span>4</span> Send document</li>
+      <li class="current"><span class="agr-step-mark">1</span><span class="agr-step-label">Add recipients</span></li>
+      <li><span class="agr-step-mark">2</span><span class="agr-step-label">Review document</span></li>
+      <li><span class="agr-step-mark">3</span><span class="agr-step-label">Submit for approval</span></li>
+      <li><span class="agr-step-mark">4</span><span class="agr-step-label">Send document</span></li>
     </ol>`;
 }
 function agrSendButtonHtml() {
-  return `<section class="agr-block agr-send-action"><h2>Send</h2><div class="agr-block-body"><button class="agr-btn agr-send-btn" type="submit" data-agr-send>Send agreement</button></div></section>`;
+  return `<button class="agr-btn agr-send-btn" type="submit" data-agr-send>Send agreement</button>`;
+}
+function agrPlanCardsHtml() {
+  const plans = [
+    ['base', 'Base Plan', '$399 setup + $99/mo', 'Commission $300'],
+    ['full', 'Full Business Suite', '$799 setup + $299/mo', 'Commission $600'],
+    ['premier', 'Premier Suite', '$1,999 setup + $499/mo', 'Commission $1,000'],
+    ['vendor', 'Vendor Creator Agreement', 'No website plan fee', 'No plan commission'],
+  ];
+  return `<div class="agr-plan-cards" role="radiogroup" aria-label="Agreement plan">${plans.map((plan, index) => `<button type="button" class="agr-plan-card${index === 0 ? ' is-selected' : ''}" role="radio" aria-checked="${index === 0 ? 'true' : 'false'}" data-agr-plan="${plan[0]}"><strong>${plan[1]}</strong><span>${plan[2]}</span><span>${plan[3]}</span></button>`).join('')}</div>`;
+}
+function agrSendSummaryHtml() {
+  return `<aside class="agr-block agr-send-summary" aria-labelledby="agr-summary-title">
+    <h2 id="agr-summary-title">Summary</h2>
+    <p class="agr-section-desc">Review the plan and recipient before sending.</p>
+    <div class="agr-block-body">
+      <div class="agr-summary-row"><span>Plan</span><strong id="agr-sum-plan">Base Plan</strong></div>
+      <div class="agr-summary-row"><span>Setup and monthly</span><strong id="agr-sum-price">$399 + $99/mo</strong></div>
+      <div class="agr-summary-row"><span>Your commission</span><strong id="agr-sum-comm">$300</strong></div>
+      <div class="agr-summary-row"><span>Recipient</span><strong id="agr-sum-who">Not entered yet</strong></div>
+      ${agrSendButtonHtml()}
+    </div>
+  </aside>`;
 }
 function agrSendExtrasHtml() {
-  return `<section class="wide agr-block" aria-labelledby="agr-vars-title">
-      <h2 id="agr-vars-title">Fill variables <span id="agr-var-count" class="agr-var">0</span></h2>
+  return `<section class="agr-block" aria-labelledby="agr-vars-title">
+      <h2 id="agr-vars-title">Variables <span id="agr-var-count" class="agr-var">0</span></h2>
+      <p class="agr-section-desc">Tokens fill from this form. Unfilled tokens stay blank in the signed PDF.</p>
       <div class="agr-block-body agr-form">
-      <p class="wide">Tokens such as [Customer.FirstName], [Customer.Company], [Customer.Email], and [Sender.FirstName] fill from this form. Unfilled tokens stay blank in the signed PDF.</p>
       <label class="wide"><span>Search variables</span><input id="agr-var-search" type="search"></label>
       <label><span>Custom variable name</span><input name="custom_var_name" maxlength="40"></label>
       <label><span>Custom variable value</span><input name="custom_var_value" maxlength="160"></label>
       </div>
     </section>
-    <section class="wide agr-block" aria-labelledby="agr-delivery-title">
-      <h2 id="agr-delivery-title">Delivery settings</h2>
+    <section class="agr-block" aria-labelledby="agr-delivery-title">
+      <h2 id="agr-delivery-title">Delivery</h2>
+      <p class="agr-section-desc">Set the email, download, and expiration options for this send.</p>
       <div class="agr-block-body agr-form">
       <label class="wide"><span>Email subject</span><input name="email_subject" maxlength="180" placeholder="Please review and sign your SouthBridge Media website plan"></label>
       <label class="wide"><span>Email message</span><textarea name="email_message" rows="4" maxlength="2000"></textarea></label>
@@ -1706,26 +1860,27 @@ function agrSendExtrasHtml() {
       </div>
     </section>`;
 }
-function agrSendFieldsHtml(requirePlan, contacts) {
-  const planReq = requirePlan ? ' data-agr-required="1" required' : '';
+function agrSendFieldsHtml(_requirePlan, contacts) {
   const opts = (contacts || []).map((c) => `<option value="${Number(c.id)}">${agrEsc(c.name || '')}${c.company ? ', ' + agrEsc(c.company) : ''}${c.email ? ', ' + agrEsc(c.email) : ''}</option>`).join('');
-  return `<section class="wide agr-block" aria-labelledby="agr-recip-title">
-    <h2 id="agr-recip-title">Recipients</h2>
+  return `<section class="agr-block" aria-labelledby="agr-recip-title">
+    <h2 id="agr-recip-title">Recipient</h2>
+    <p class="agr-section-desc">Choose an existing customer or enter a new one.</p>
     <div class="agr-block-body agr-form">
     <label class="wide"><span>Existing customer</span><select name="contact_id" data-agr-contact><option value="">Create a new customer</option>${opts}</select></label>
     <script type="application/json" data-agr-contacts>${agrContactJson(contacts)}</script>
-    <label class="wide"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
+    <label class="agr-plan-select"><span>Agreement</span><select name="plan_key" required data-agr-kind>${agrKindOptions()}</select></label>
+    <div class="wide">${agrPlanCardsHtml()}</div>
     <div class="agr-fields" data-agr-fields="plan">
-      <label><span>Customer name</span><input name="customer_name" maxlength="160" autocomplete="name"${planReq}></label>
-      <label><span>Email</span><input type="email" name="customer_email" maxlength="200" autocomplete="email"${planReq}></label>
+      <label><span>Customer name <span class="agr-req" aria-hidden="true">*</span></span><input name="customer_name" maxlength="160" autocomplete="name" data-agr-required="1" required></label>
+      <label><span>Email <span class="agr-req" aria-hidden="true">*</span></span><input type="email" name="customer_email" maxlength="200" autocomplete="email" data-agr-required="1" required></label>
       <label class="wide"><span>Business</span><input name="business_name" maxlength="160" autocomplete="organization"></label>
     </div>
     <div class="agr-fields" data-agr-fields="vendor" hidden>
-      <label><span>Creator legal name</span><input name="creator_name" maxlength="160" autocomplete="name" data-agr-required="1"></label>
-      <label><span>Company / Social Media Brand name</span><input name="brand_name" maxlength="160" autocomplete="organization" data-agr-required="1"></label>
-      <label><span>Social handle</span><input name="social_handle" maxlength="80" placeholder="@handle" data-agr-required="1"></label>
-      <label><span>Email</span><input type="email" name="creator_email" maxlength="200" autocomplete="email" data-agr-required="1"></label>
-      <label class="wide"><span>Phone</span><input type="tel" name="creator_phone" maxlength="40" autocomplete="tel" data-agr-required="1"></label>
+      <label><span>Creator legal name <span class="agr-req" aria-hidden="true">*</span></span><input name="creator_name" maxlength="160" autocomplete="name" data-agr-required="1"></label>
+      <label><span>Company / Social Media Brand name <span class="agr-req" aria-hidden="true">*</span></span><input name="brand_name" maxlength="160" autocomplete="organization" data-agr-required="1"></label>
+      <label><span>Social handle <span class="agr-req" aria-hidden="true">*</span></span><input name="social_handle" maxlength="80" placeholder="@handle" data-agr-required="1"></label>
+      <label><span>Email <span class="agr-req" aria-hidden="true">*</span></span><input type="email" name="creator_email" maxlength="200" autocomplete="email" data-agr-required="1"></label>
+      <label class="wide"><span>Phone <span class="agr-req" aria-hidden="true">*</span></span><input type="tel" name="creator_phone" maxlength="40" autocomplete="tel" data-agr-required="1"></label>
     </div>
     </div>
     </section>`;
@@ -2405,7 +2560,11 @@ async function agrCounterLinksHtml(env, deal, origin) {
   return bits.join('');
 }
 async function agrSignLinksHtml(env, deals, origin, countersignLinks) {
-  const open = (deals || []).filter((d) => d.status !== 'void');
+  const open = (deals || []).filter((d) => {
+    if (!d || d.status === 'void') return false;
+    if (agrIsVendor(d)) return !(agrVendorComplete(d) || d.status === 'signed');
+    return !(d.signed_at || d.status === 'signed' || d.status === 'paid' || d.status === 'active' || d.status === 'past_due');
+  });
   if (!open.length) return '';
   const rows = [];
   for (const deal of open) {
@@ -2415,9 +2574,11 @@ async function agrSignLinksHtml(env, deals, origin, countersignLinks) {
       ? agrCopyLinkHtml(deal.id, link)
       : `<form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form>`;
     const extra = countersignLinks ? await agrCounterLinksHtml(env, deal, origin) : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '');
-    rows.push(`<div class="agr-linkrow"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a>, ${agrEsc(deal.customer_email)}</p>${agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : ''}${body}${extra}</div>`);
+    const statusText = agrIsVendor(deal) ? agrSigningLabel(deal) : (AGR_STATUS_LABEL[deal.status] || deal.status);
+    rows.push(`<div class="agr-linkrow"><div class="agr-linkhead"><p><a href="/admin/deals/${deal.id}">${agrEsc(deal.customer_name)}</a> <span class="agr-linkmail">${agrEsc(deal.customer_email)}</span></p><span class="agr-status ${statusText === 'Signed' ? 'signed' : 'pending'}">${agrEsc(statusText)}</span></div>${body}${extra}</div>`);
   }
-  return `<section class="agr-block"><h2>Signing links</h2><div class="agr-block-body"><p class="agr-lead">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p>${rows.join('')}</div></section>`;
+  if (!rows.length) return '';
+  return `<section class="agr-block"><h2>Signing links</h2><p class="agr-section-desc">Copy a signing link if the customer email did not arrive. Issuing a new link replaces the old one.</p><div class="agr-block-body">${rows.join('')}</div></section>`;
 }
 
 function agrStripeReady(env) {
@@ -2581,7 +2742,7 @@ async function agrListDeals(env, who, status, ownOnly) {
 
 function agrStatusTabs(base, current) {
   const items = [['', 'All']].concat(AGR_STATUSES.map((s) => [s, AGR_STATUS_LABEL[s]]));
-  return `<div class="tabs" role="navigation" aria-label="Deal status">${items.map(([k, l]) => `<a href="${base}${k ? '?status=' + k : ''}"${(current || '') === k ? ' class="on" aria-current="page"' : ''}>${agrEsc(l)}</a>`).join('')}</div>`;
+  return `<div class="agr-sales-tabs" role="navigation" aria-label="Deal status">${items.map(([k, l]) => `<a href="${base}${k ? '?status=' + k : ''}"${(current || '') === k ? ' class="on" aria-current="page"' : ''}>${agrEsc(l)}</a>`).join('')}</div>`;
 }
 
 async function agrCommissionMap(env, who, ownOnly) {
@@ -2609,7 +2770,11 @@ function agrCommissionTotals(deals, commByDeal) {
 }
 
 function agrTotalsTable(totals) {
-  return `<table class="agr-table agr-totals"><thead><tr><th>Paid</th><th>Owed</th><th>Pending</th></tr></thead><tbody><tr><td>${agrEsc(agrMoney(totals.paid))}</td><td>${agrEsc(agrMoney(totals.owed))}</td><td>${agrEsc(agrMoney(totals.pending))}</td></tr></tbody></table>`;
+  return `<div class="agr-stat-strip">
+    <div class="agr-stat"><span>Paid</span><strong>${agrEsc(agrMoney(totals.paid))}</strong><em>Already marked paid</em></div>
+    <div class="agr-stat"><span>Owed</span><strong>${agrEsc(agrMoney(totals.owed))}</strong><em>Payable after payment is received</em></div>
+    <div class="agr-stat"><span>Pending</span><strong>${agrEsc(agrMoney(totals.pending))}</strong><em>Waiting on customer payment</em></div>
+  </div>`;
 }
 
 function agrRepDealTable(deals, commByDeal) {
@@ -2617,7 +2782,9 @@ function agrRepDealTable(deals, commByDeal) {
   return `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Signing</th><th>Payment</th><th>Commission</th><th>Commission status</th></tr></thead><tbody>${deals.map((d) => {
     const comm = commByDeal.get(d.id);
     const amount = agrIsVendor(d) ? 'N/A' : agrMoney(comm ? comm.amount_cents : d.commission_cents);
-    return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.customer_email)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Signing">${agrEsc(agrSigningLabel(d))}</td><td data-label="Payment">${agrEsc(agrPaymentLabel(d))}</td><td data-label="Commission">${agrEsc(amount)}</td><td data-label="Commission status">${agrEsc(agrCommissionLabel(d, comm))}</td></tr>`;
+    const signing = agrSigningLabel(d);
+    const commStatus = agrCommissionLabel(d, comm);
+    return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.customer_email)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Signing"><span class="agr-status ${signing === 'Signed' ? 'signed' : 'pending'}">${agrEsc(signing)}</span></td><td data-label="Payment">${agrEsc(agrPaymentLabel(d))}</td><td data-label="Commission">${agrEsc(amount)}</td><td data-label="Commission status"><span class="agr-status ${String(commStatus).toLowerCase() === 'paid' ? 'paid' : 'pending'}">${agrEsc(commStatus)}</span></td></tr>`;
   }).join('')}</tbody></table>`;
 }
 
@@ -2705,9 +2872,9 @@ function agrCommissionRateHtml() {
     + '</tbody></table></div></div></section>';
 }
 
-function agrSalesTabs(title, cls, deals, requested, password, status, base) {
+function agrSalesTabs(title, cls, deals, requested, password, status, base, aside, lead, firstTab) {
   const active = agrSalesTab(requested, password != null);
-  const tabs = [['deals', 'Transactions', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
+  const tabs = [['deals', firstTab || 'Transactions', deals], ['commission-rate', 'Commission Rate', agrCommissionRateHtml()]];
   const root = base || '/admin/deals';
   const href = function(id) {
     const q = new URLSearchParams();
@@ -2716,7 +2883,8 @@ function agrSalesTabs(title, cls, deals, requested, password, status, base) {
     const qs = q.toString();
     return root + (qs ? '?' + qs : '');
   };
-  return '<div class="' + cls + ' agr-sales"><h1>' + agrEsc(title) + '</h1>'
+  return '<div class="' + cls + ' agr-sales"><div class="agr-sales-head"><h1>' + agrEsc(title) + '</h1>' + (aside || '') + '</div>'
+    + (lead || '')
     + '<div class="agr-sales-tabs" role="tablist" aria-label="Sales sections">'
     + tabs.map(function(t) {
       const on = t[0] === active;
@@ -2738,22 +2906,19 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const fromField = ownOnly ? '<input type="hidden" name="from" value="sales">' : '';
   const contacts = await agrSendContacts(env, who);
   const body = `
-    ${await agrPayoutPanel(env, who)}
-    <section class="agr-block"><h2>Commission totals</h2><div class="agr-block-body">${agrTotalsTable(totals)}
-    <p class="agr-lead">Paid is commission already marked paid. Owed is payable after the customer payment is received. Pending is waiting on that payment.</p></div></section>
-    <section class="agr-block"><h2>Send an agreement</h2><div class="agr-block-body">
-    ${agrSendStepperHtml()}
-    </div></section>
     <form class="agr-send" method="post" action="/admin/deals/new">
       ${fromField}
+      <div class="agr-send-intro"><h2>Send an agreement</h2><p class="agr-section-desc">Add the recipient, choose a plan, and send the agreement for signature.</p>${agrSendStepperHtml()}</div>
       <div class="agr-send-grid">
-        ${agrSendFieldsHtml(true, contacts)}
-        <div class="agr-send-side">${agrSendExtrasHtml()}</div>
+        <div class="agr-send-main">
+          ${agrSendFieldsHtml(true, contacts)}
+          ${agrSendExtrasHtml()}
+        </div>
+        ${agrSendSummaryHtml()}
       </div>
-      ${agrSendButtonHtml()}
     </form>
-    <section class="agr-block"><h2>Your agreements</h2><div class="agr-block-body">${agrRepDealTable(deals, commByDeal)}
-    ${await agrSignLinksHtml(env, deals, origin, ownOnly)}</div></section>
+    <section class="agr-block"><h2>Your agreements</h2><p class="agr-section-desc">Agreements you sent, with signing and commission status.</p><div class="agr-block-body">${agrRepDealTable(deals, commByDeal)}</div></section>
+    ${await agrSignLinksHtml(env, deals, origin, ownOnly)}
 `;
   const passwordBody = `    <h1>Change password</h1>
     <form class="agr-form" method="post" action="/admin/deals/password">
@@ -2766,7 +2931,7 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const isPasswordTab = agrSalesTab(requestedTab, true) === 'password';
   const passwordPanel = (isPasswordTab && msg ? '<p class="msg" role="status">' + agrEsc(msg) + '</p>' : '') + passwordBody;
   if (isPasswordTab) return agrAdminShell('Change password', 'deals', '<div class="agr-rep agr-sales" id="agr-panel-password" data-password-view>' + passwordPanel + '</div>', '');
-  return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base), msg);
+  return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base, await agrPayoutPanel(env, who), agrTotalsTable(totals)), msg);
 }
 
 async function agreementsAdmin(req, env, url, p, who, ctx) {
@@ -2807,27 +2972,29 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
     const status = url.searchParams.get('status') || '';
     const rows = await agrAttachSignsList(env, await agrListDeals(env, who, status));
-    const table = rows.length ? `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Status">${agrEsc(agrIsVendor(d) ? agrSigningLabel(d) : (AGR_STATUS_LABEL[d.status] || d.status))}</td><td data-label="Sales Representative">${agrEsc(d.rep_email)}</td><td data-label="Updated">${agrEsc(fmtET(d.updated_at))}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
+    const table = rows.length ? `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => { const statusText = agrIsVendor(d) ? agrSigningLabel(d) : (AGR_STATUS_LABEL[d.status] || d.status); const statusClass = d.status === 'void' ? 'void' : (d.status === 'signed' || d.status === 'paid' || d.status === 'active' || statusText === 'Signed' ? 'signed' : 'pending'); return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Status"><span class="agr-status ${statusClass}">${agrEsc(statusText)}</span></td><td data-label="Sales Representative">${agrEsc(d.rep_email)}</td><td data-label="Updated">${agrEsc(fmtET(d.updated_at))}</td></tr>`; }).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
     const body = `<h1>Deals</h1><p class="agr-lead">Owner view of every website plan deal. Commission is paid when the money is received, and all sales are final. ${agrEsc(agrStripeLabel(env))}.</p>
       <div class="agr-actions"><a class="agr-btn" href="/admin/deals/new">Send an agreement</a><a class="agr-btn sec" href="/admin/commissions">Commissions</a><a class="agr-btn sec" href="/admin/agreements/documents">Document templates</a><a class="agr-btn sec" href="/admin/agreements/template">Agreement template</a><a class="agr-btn sec" href="/admin/agreements/settings">Commission settings</a></div>
+      <section class="agr-block"><h2>Deal list</h2><p class="agr-section-desc">Open a customer to review signing, payment, and the agreement.</p><div class="agr-block-body">${agrStatusTabs('/admin/deals', status)}${table}</div></section>
       ${await agrOwnerRepSummaryHtml(env)}
-      ${await agrSignLinksHtml(env, rows, usersOrigin(url), true)}
-      <section class="agr-block"><h2>Deal list</h2><div class="agr-block-body">${agrStatusTabs('/admin/deals', status)}${table}</div></section>`;
-    return agrAdminShell('Deals', 'deals', agrSalesTabs('Deals', 'agr-owner', body.replace('<h1>Deals</h1>', ''), url.searchParams.get('tab') || '', null, status), msg);
+      ${await agrSignLinksHtml(env, rows, usersOrigin(url), true)}`;
+    return agrAdminShell('Deals', 'deals', agrSalesTabs('Deals', 'agr-owner', body.replace('<h1>Deals</h1>', ''), url.searchParams.get('tab') || '', null, status, '/admin/deals', '', '', 'Deals'), msg);
   }
 
   if (p === '/admin/deals/new' && req.method === 'GET') {
     if (!owner) return new Response(null, { status: 302, headers: { location: '/admin/deals', 'cache-control': 'no-store' } });
     const contacts = await agrSendContacts(env, who);
     const body = `<h1>Send an agreement</h1>
-      ${agrSendStepperHtml()}
       <p class="agr-lead">Pick an existing customer or enter a new one. After sending, copy the signing link and share it. The link expires and cannot be guessed.</p>
       <form class="agr-send" method="post" action="/admin/deals/new">
+        ${agrSendStepperHtml()}
         <div class="agr-send-grid">
-          ${agrSendFieldsHtml(false, contacts)}
-          <div class="agr-send-side">${agrSendExtrasHtml()}</div>
+          <div class="agr-send-main">
+            ${agrSendFieldsHtml(false, contacts)}
+            ${agrSendExtrasHtml()}
+          </div>
+          ${agrSendSummaryHtml()}
         </div>
-        ${agrSendButtonHtml()}
       </form>`;
     return agrAdminShell('Send an agreement', 'deals', body, msg);
   }
@@ -3009,8 +3176,8 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       <p class="agr-lead">${agrEsc(deal.business_name)}${deal.social_handle ? ', ' + agrEsc(deal.social_handle) : ''}, ${agrEsc(deal.customer_email)}${deal.customer_phone ? ', ' + agrEsc(deal.customer_phone) : ''}</p>
       <p><span class="agr-status ${agrEsc(deal.status)}">${agrEsc(signingStatus)}</span></p>
       <section class="agr-block"><h2>Agreement details</h2><div class="agr-block-body">
-      <p>Document type: ${agrEsc(deal.document_type || agrTypeName(deal))}. Counterparty: ${agrEsc(deal.counterparty_name || deal.business_name)}. Agreement date: ${agrEsc(deal.agreement_date || '')}. Expiration: ${agrEsc(deal.expiration_date || 'none')}.</p>
-      ${deal.approval_status && deal.status !== 'pending_approval' ? `<p>Approval: ${agrEsc(deal.approval_status)}</p>` : ''}
+      <dl class="agr-dl"><div><dt>Document type</dt><dd>${agrEsc(deal.document_type || agrTypeName(deal))}</dd></div><div><dt>Counterparty</dt><dd>${agrEsc(deal.counterparty_name || deal.business_name)}</dd></div><div><dt>Agreement date</dt><dd>${agrEsc(deal.agreement_date || 'Not set')}</dd></div><div><dt>Expiration</dt><dd>${agrEsc(deal.expiration_date || 'None')}</dd></div>${deal.approval_status && deal.status !== 'pending_approval' ? `<div><dt>Approval</dt><dd>${agrEsc(deal.approval_status)}</dd></div>` : ''}</dl>
+
       <div class="agr-actions">
         ${owner ? '<a class="agr-btn sec" href="/admin/sales">Back to sales</a>' : ''}
         <a class="agr-btn sec" href="/admin/deals">${owner ? 'All deals' : 'Back to sales'}</a>
@@ -3024,7 +3191,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       </div></section>` : ''}
       ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body">${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}</div></section>` : `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body"><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form></div></section>`)}
       ${owner && agrIsVendor(deal) ? `<section class="agr-block"><h2>Countersign links</h2><div class="agr-block-body">${await agrCounterLinksHtml(env, deal, usersOrigin(url))}</div></section>` : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '')}
-      <section class="agr-block"><h2>Payment and commission</h2><div class="agr-block-body"><dl>
+      <section class="agr-block"><h2>Payment and commission</h2><div class="agr-block-body"><dl class="agr-dl">
         ${agrIsVendor(deal) ? `<div><dt>Payment</dt><dd>N/A</dd></div><div><dt>Commission</dt><dd>N/A</dd></div>` : `<div><dt>Setup</dt><dd>${agrEsc(agrMoney(deal.setup_cents))}</dd></div>
         <div><dt>Monthly</dt><dd>${agrEsc(agrMoney(deal.monthly_cents))}</dd></div>
         <div><dt>Commission</dt><dd>${agrEsc(agrMoney(deal.commission_cents))}${comm ? ', ' + agrEsc(comm.status) : ''}</dd></div>`}
@@ -3067,7 +3234,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     sql += ' ORDER BY c.id DESC LIMIT 300';
     const rows = (await env.DB.prepare(sql).all()).results || [];
     const owed = rows.filter((r) => r.status === 'owed').reduce((n, r) => n + Number(r.amount_cents || 0), 0);
-    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Sales Representative</th><th>Amount</th><th>Status</th><th>Owed</th></tr></thead><tbody>${rows.map((r) => `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td>${agrEsc(r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status)}</td><td>${agrEsc(r.owed_at)}</td></tr>`).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
+    const table = rows.length ? `<table class="agr-table"><thead><tr><th>Customer</th><th>Sales Representative</th><th>Amount</th><th>Status</th><th>Owed since</th></tr></thead><tbody>${rows.map((r) => { const label = r.status === 'owed' ? 'Payable' : r.status === 'paid' ? 'Paid' : r.status; const cls = r.status === 'paid' ? 'paid' : r.status === 'owed' ? 'pending' : 'pending'; return `<tr><td><a href="/admin/deals/${r.deal_id}">${agrEsc(r.customer_name)}</a></td><td>${agrEsc(r.rep_email)}</td><td>${agrEsc(agrMoney(r.amount_cents))}</td><td><span class="agr-status ${cls}">${agrEsc(label)}</span></td><td>${agrEsc(fmtET(r.owed_at) || r.owed_at || '')}</td></tr>`; }).join('')}</tbody></table>` : `<p class="empty">No commission entries yet.</p>`;
     const pay = `<section class="agr-block"><h2>Mark a commission paid</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/commissions/pay"><label><span>Commission id</span><input name="id" required></label><label><span>Paid date</span><input type="date" name="paid_at" required></label><label class="wide"><span>Note</span><input name="note" maxlength="300"></label><div class="wide"><button class="agr-btn" type="submit">Mark paid</button></div></form></div></section>`;
     const body = `<h1>Commissions</h1><p class="agr-lead">Owner view of commissions. Amount still owed: ${agrEsc(agrMoney(owed))}. Commission is paid when the money is received.</p>${await agrOwnerRepSummaryHtml(env)}<section class="agr-block"><h2>Commission list</h2><div class="agr-block-body">${table}</div></section>${await agrCommissionPayButtons(env, rows)}${pay}`;
     return agrAdminShell('Commissions', 'deals', body, msg);
@@ -3113,7 +3280,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const dollars = (Number(full || 0) / 100).toFixed(2);
     const body = `<h1>Commission settings</h1><p class="agr-lead">Base Plan commission stays $300. Full Business Suite commission defaults to $600. Premier Suite commission stays $1,000. Commission is paid when the money is received.</p>
       <section class="agr-block"><h2>Full Business Suite commission</h2><div class="agr-block-body"><form class="agr-form" method="post" action="/admin/agreements/settings">
-        <label><span>Full Business Suite commission (USD)</span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal"></label>
+        <label><span>Full Business Suite commission (USD) <span class="agr-req" aria-hidden="true">*</span></span><input name="full_commission" value="${agrEsc(dollars)}" inputmode="decimal" required></label>
         <div class="wide"><button class="agr-btn" type="submit">Save settings</button></div>
       </form></div></section>`;
     return agrAdminShell('Commission settings', 'deals', body, msg);
@@ -3215,6 +3382,8 @@ async function agreementsPublic(req, env, url, p) {
           <div class="agr-guide-bar">
             <button class="agr-btn header-cta" type="button" id="agr-next">Next</button>
             <p id="agr-count" aria-live="polite">0 of ${requiredCount} required</p>
+            <div class="agr-progress" aria-hidden="true"><span id="agr-progress"></span></div>
+            <button class="agr-btn sec" type="button" id="agr-adopt-open">Adopt signature</button>
             <button class="agr-btn" type="submit" id="agr-finish" disabled>Sign</button>
           </div>
           <div class="agr-signing" id="agr-signing" hidden>
@@ -3224,24 +3393,36 @@ async function agreementsPublic(req, env, url, p) {
         </div>
         <section class="agr-consent" aria-labelledby="agr-consent-title">
           <h2 id="agr-consent-title">Consent</h2>
-          <div class="agr-consent-body"><label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label></div>
+          <label class="agr-check"><input type="checkbox" name="consent" value="1" required> <span>${agrEsc(AGR_CONSENT)}</span></label>
         </section>
-        <section class="agr-adopt" id="agr-adopt" aria-labelledby="agr-adopt-title">
+        <div class="agr-modal-backdrop" id="agr-adopt-modal" hidden>
+        <section class="agr-adopt agr-modal" id="agr-adopt" role="dialog" aria-modal="true" aria-labelledby="agr-adopt-title">
           <h2 id="agr-adopt-title">Adopt your signature</h2>
-          <div class="agr-adopt-body">
-          <label><span>Full legal name</span><input id="agr-signer-name" name="signer_name" required maxlength="160" autocomplete="name"></label>
+          <p class="agr-section-desc">Type or draw the signature and initials that will be placed on the document.</p>
+          <div class="agr-tabs" role="tablist" aria-label="Signature method">
+            <button type="button" role="tab" id="agr-tab-type" aria-selected="true" aria-controls="agr-adopt-type">Type</button>
+            <button type="button" role="tab" id="agr-tab-draw" aria-selected="false" aria-controls="agr-adopt-draw">Draw</button>
+          </div>
+          <div class="agr-adopt-body" id="agr-adopt-type">
+          <label><span>Full legal name</span><input id="agr-signer-name" name="signer_name" maxlength="160" autocomplete="name"></label>
           <div class="agr-preview" id="agr-sign-preview" aria-live="polite"></div>
+          <label><span>Initials</span><input id="agr-initials-input" maxlength="6" autocomplete="off"></label>
+          <div class="agr-preview" id="agr-init-preview" aria-live="polite"></div>
+          </div>
+          <div class="agr-adopt-body" id="agr-adopt-draw" hidden>
           <p><button class="agr-btn sec" type="button" id="agr-draw-sign">Draw signature instead</button></p>
           <canvas id="agr-pad" class="agr-pad" width="640" height="160" tabindex="0" hidden aria-label="Draw your signature"></canvas>
           <p class="agr-draw-actions" id="agr-clear-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear">Clear signature drawing</button></p>
-          <label><span>Initials</span><input id="agr-initials-input" maxlength="6" autocomplete="off"></label>
-          <div class="agr-preview" id="agr-init-preview" aria-live="polite"></div>
           <p><button class="agr-btn sec" type="button" id="agr-draw-init">Draw initials instead</button></p>
           <canvas id="agr-init-pad" class="agr-pad agr-init-pad" width="320" height="120" tabindex="0" hidden aria-label="Draw your initials"></canvas>
           <p class="agr-draw-actions" id="agr-clear-init-wrap" hidden><button class="agr-btn sec" type="button" id="agr-clear-init">Clear initials drawing</button></p>
-          <p><button class="agr-btn header-cta" type="button" id="agr-adopt-btn">Adopt and continue</button></p>
+          </div>
+          <div class="agr-modal-actions">
+            <button class="agr-btn sec" type="button" id="agr-adopt-close">Cancel</button>
+            <button class="agr-btn header-cta" type="button" id="agr-adopt-btn">Adopt and continue</button>
           </div>
         </section>
+        </div>
         <input type="hidden" name="signature" id="agr-signature" value="">
         <input type="hidden" name="initials_image" id="agr-initials-image" value="">
         <input type="hidden" name="spots" id="agr-spots" value="">
