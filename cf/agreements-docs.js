@@ -265,6 +265,8 @@ async function agrStampPdf(env, deal, plan) {
       } catch (_) {}
       continue;
     }
+    if (field.field_type === 'name' && (field.role === 'matt' || field.role === 'adam')) continue;
+    if (field.field_type === 'text' && field.merge_var === 'customer_name' && (snap.fields || []).some((other) => other.field_type === 'name' && other.role === 'customer' && Number(other.page) === Number(field.page))) continue;
     const text = agrPdfSafe(agrFieldValue(field, deal, field.role, values));
     if (!text || text === '______________') continue;
     if (Number(field.cover_text)) page.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1) });
@@ -280,7 +282,7 @@ async function agrStampPdf(env, deal, plan) {
   let y = 730;
   page.drawText('Certificate of completion', { x: 58, y, size: 16, font: certBold });
   y -= 28;
-  const lines = [
+  const rawLines = [
     'Deal: ' + (deal.public_id || ''),
     'Signer: ' + (deal.signer_name || ''),
     'Signed at: ' + agrPdfEt(deal.signed_at),
@@ -291,11 +293,14 @@ async function agrStampPdf(env, deal, plan) {
     'Consent recorded at: ' + agrPdfEt(deal.consent_at),
     'SHA-256 of the signed document: ' + pdfHash,
   ].filter(Boolean);
-  for (const line of lines) {
+  const lines = [];
+  for (const line of rawLines) {
     const safe = agrPdfSafe(line);
-    page.drawText(safe.slice(0, 95), { x: 58, y, size: 10, font: certFont });
+    for (let i = 0; i < safe.length; i += 88) lines.push(safe.slice(i, i + 88));
+  }
+  for (const line of lines) {
+    page.drawText(line, { x: 58, y, size: 10, font: certFont });
     y -= 16;
-    if (safe.length > 95) { page.drawText(safe.slice(95, 190), { x: 58, y, size: 10, font: certFont }); y -= 16; }
   }
   const certBytes = await cert.save({ useObjectStreams: false });
   const out = await PDFDocument.create();
@@ -359,10 +364,10 @@ function agrDocFieldHtml(field, deal, snap, signRole, values, interactive) {
     if (agrPngOk(png)) return `<span class="agr-doc-field agr-doc-ink" style="${style}"><img src="${png}" alt="${field.field_type === 'initials' ? 'Initials' : 'Signature'}"></span>`;
   }
   if (!interactive || !mine) {
-    return `<span class="agr-doc-field agr-doc-wait" style="${style}" aria-hidden="true"></span>`;
+    return `<span class="agr-doc-field agr-doc-wait" style="${style}" data-role="${agrEsc(field.role)}" title="Waiting for another signer" aria-label="Waiting for another signer"></span>`;
   }
   const label = field.field_type === 'signature' ? 'Sign here' : field.field_type === 'initials' ? 'Initial here' : (field.label || field.field_type);
-  return `<button type="button" class="agr-tag agr-doc-tag" style="${style}" data-field-id="${field.id}" data-field-type="${agrEsc(field.field_type)}" data-required="${Number(field.required) ? '1' : '0'}" data-page="${field.page}" aria-label="${agrEsc(label)}">${agrEsc(label)}</button>`;
+  return `<button type="button" class="agr-tag agr-doc-tag" style="${style}" data-role="${agrEsc(field.role)}" data-field-id="${field.id}" data-field-type="${agrEsc(field.field_type)}" data-required="${Number(field.required) ? '1' : '0'}" data-page="${field.page}" aria-label="${agrEsc(label)}">${agrEsc(label)}</button>`;
 }
 function agrDocSignHtml(deal, role, token, snap, interactive) {
   const signRole = agrDocRoleForSign(role);

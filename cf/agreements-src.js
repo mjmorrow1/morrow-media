@@ -199,14 +199,19 @@ const AGR_CSS = `
 .agr-table th,.agr-table td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .agr-table th{font:500 11px/1.4 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .agr-actions{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
-.agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:#fff;text-decoration:none;font:500 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-.agr-actions a.sec,.agr-btn.sec{background:#fff;color:var(--ink)}
-.agr-btn:disabled{opacity:.45;cursor:not-allowed}
+.agr-actions a,.agr-actions button,.agr-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 16px;border-radius:999px;border:1px solid #143028;background:#F0D24A;color:#143028;text-decoration:none;font:600 12px/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.agr-actions a:hover,.agr-actions button:hover,.agr-btn:hover{background:#D4B63A;color:#143028;border-color:#143028}
+.agr-actions a.sec,.agr-btn.sec{background:#fff;color:#143028;border:1px solid #143028}
+.agr-actions a.sec:hover,.agr-btn.sec:hover{background:#f3f1ea;color:#143028}
+.agr-btn:disabled,.agr-btn.sec:disabled{background:#eceae4;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
+.agr-btn.danger,.agr-reject{background:#a32020;color:#fff;border-color:#a32020}
+.agr-btn.danger:hover,.agr-reject:hover{background:#7e1818;color:#fff;border-color:#7e1818}
+.agr-focus .agr-btn:focus-visible,.agr-focus .agr-actions a:focus-visible{outline:3px solid #143028;outline-offset:2px}
 .agr-sign{--header-cta-bg:#F0D24A;--header-cta-ink:#143028;--header-cta-hover:#D4B63A;--header-cta-hover-border:#C9AB30}
 .agr-sign .header-cta,.agr-sign #agr-next,.agr-sign #agr-adopt-btn{background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg);border-radius:999px}
 .agr-sign .header-cta:hover,.agr-sign #agr-next:hover,.agr-sign #agr-adopt-btn:hover{background:var(--header-cta-hover);color:var(--header-cta-ink);border-color:var(--header-cta-hover-border)}
 .agr-focus .agr-sign .header-cta:focus-visible,.agr-focus .agr-sign #agr-next:focus-visible,.agr-focus .agr-sign #agr-adopt-btn:focus-visible{outline:2px solid var(--header-cta-ink);outline-offset:3px}
-.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled{opacity:1;background:var(--header-cta-bg);color:var(--header-cta-ink);border-color:var(--header-cta-bg)}
+.agr-sign .header-cta:disabled,.agr-sign #agr-next:disabled,.agr-sign #agr-adopt-btn:disabled,.agr-sign #agr-finish:disabled{opacity:1;background:#eceae4;color:#3f3c38;border-color:#8a8680;cursor:not-allowed}
 .agr-sign #agr-count.ready{color:#176b3a;font-weight:600}
 .agr-sign #agr-finish.ready{background:#176b3a;color:#fff;border-color:#176b3a;opacity:1}
 .agr-sign #agr-finish.signing:disabled{opacity:1;background:#176b3a;color:#fff;border-color:#176b3a;cursor:wait}
@@ -221,7 +226,9 @@ const AGR_CSS = `
 .agr-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;grid-column:1/-1}
 .agr-fields[hidden]{display:none}
 .agr-fields .wide{grid-column:1/-1}
-.agr-form textarea, .agr-form select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--stone);border-radius:10px;background:var(--paper)}
+.agr-form input,.agr-form textarea,.agr-form select,.agr-sign input,.agr-sign textarea,.agr-field-tools input,.agr-field-tools select,.agr-field-props input,.agr-field-props select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid #3f3c38;border-radius:8px;background:#fff;color:#0d0d0c}
+.agr-form label span,.agr-sign label span,.agr-field-tools label,.agr-field-props label{color:#0d0d0c;font-weight:600}
+.agr-sales h2,.agr-form h2,.agr-sign h2,.agr-note h2{color:#0d0d0c;font-weight:650}
 .agr-note{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .agr-tl{list-style:none;margin:0;padding:0}
 .agr-tl li{padding:10px 0;border-top:1px solid var(--line)}
@@ -267,9 +274,9 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-more-menu a,.agr-more-menu button,.agr-more-menu span{font:500 13px/1.2 var(--sans);background:none;border:0;text-align:left;padding:6px;color:#0d0d0c}
 .agr-final-bar{display:flex;gap:12px;align-items:center;justify-content:center;background:#fff;border-bottom:1px solid #e6e6e6;padding:10px 16px}
 .agr-final-bar p{margin:0;font:400 13px/1.4 var(--sans);color:#3d4a40}
-.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:0;background:#c5d7c8;color:#fff;font:600 12px/1 var(--sans);text-decoration:none}
-.agr-final-dl.on{background:#176b3a;color:#fff}
-.agr-final-dl:disabled{opacity:1;cursor:not-allowed}
+.agr-final-dl{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border-radius:999px;border:1px solid #8a8680;background:#eceae4;color:#3f3c38;font:600 12px/1 var(--sans);text-decoration:none}
+.agr-final-dl.on{background:#176b3a;color:#fff;border-color:#176b3a}
+.agr-final-dl:disabled{opacity:1;cursor:not-allowed;background:#eceae4;color:#3f3c38}
 .agr-sign.agr-recip{max-width:none;padding:16px 16px 96px;background:transparent}
 .agr-side{position:fixed;left:0;top:0;bottom:0;width:220px;background:#fff;border-right:1px solid #e6e6e6;padding:16px;overflow:auto;z-index:7}
 .agr-side[hidden]{display:none}
@@ -283,10 +290,14 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-pdf-page img,.agr-pdf-page canvas{display:block;width:100%;height:auto}
 .agr-pdf-tags{position:absolute;inset:0}
 .agr-doc-tag,.agr-doc-field{position:absolute;margin:0;min-height:0;padding:0 2px;box-sizing:border-box;overflow:hidden}
-.agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#F0D24A;color:#143028;border:1px solid #143028;font:600 11px/1.1 var(--sans);cursor:pointer}
-.agr-doc-tag.done{background:transparent;border-color:transparent}
+.agr-doc-tag{display:flex;align-items:center;justify-content:center;background:#F0D24A;color:#143028;border:2px solid #143028;font:600 11px/1.1 var(--sans);cursor:pointer;overflow:visible}
+.agr-doc-tag[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
+.agr-doc-tag[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
+.agr-doc-tag.current{outline:3px solid #143028;outline-offset:2px;z-index:2}
+.agr-doc-tag.current::after{content:"";position:absolute;left:-14px;top:50%;margin-top:-7px;border-top:7px solid transparent;border-bottom:7px solid transparent;border-right:10px solid #F0D24A;filter:drop-shadow(-1px 0 0 #143028)}
+.agr-doc-tag.done{background:#e5f4ea;border-color:#176b3a;color:#143028}
 .agr-doc-tag.done img,.agr-doc-ink img{width:100%;height:100%;object-fit:contain}
-.agr-doc-wait{background:#F1F1F1;border:1px solid #e2e2e2}
+.agr-doc-wait{background:#ececec;border:1px dashed #6d6a64;color:#3f3c38}
 .agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 11px/1.1 var(--sans)}
 .agr-doc-text.cover{background:#fff}
 .agr-avatar span[aria-hidden="true"]{color:#fff;font:600 11px/1 var(--sans)}
@@ -301,7 +312,10 @@ body:has(.agr-recip-head){background:#F5F5F5}
   .agr-page-block{max-width:none}
 }
 .agr-field-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 12px}
-.agr-field-box{position:absolute;border:1px solid #0d0d0c;background:rgba(255,229,102,.85);font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden}
+.agr-field-box{position:absolute;border:2px solid #143028;background:#F0D24A;color:#143028;font:600 11px/1.2 var(--sans);cursor:move;overflow:hidden}
+.agr-field-box[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
+.agr-field-box[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
+.agr-field-box[data-role="sender"]{background:#eceae4;border-color:#3f3c38;color:#0d0d0c}
 .agr-field-box.selected{outline:3px solid #0d0d0c;outline-offset:2px}
 .agr-drag{cursor:grab;margin-right:4px}
 .agr-resize{position:absolute;right:0;bottom:0;width:10px;height:10px;background:#fff;border:1px solid #0d0d0c;cursor:nwse-resize}
@@ -311,11 +325,13 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-stepper li{color:#8a8680;font:500 13px/1.3 var(--sans)}
 .agr-stepper li.done{color:#176b3a}
 .agr-stepper li.current{color:#176b3a;font-weight:700}
-.agr-stepper li.done::before{content:"✓ "}
-.agr-stepper li.current::before{content:"● "}
+.agr-stepper li.done::before{content:"Done: "}
+.agr-stepper li.current{color:#143028;background:#F0D24A;padding:4px 8px;border-radius:6px}
+.agr-stepper li.current::before{content:"Current: "}
 .agr-var{background:#fbf2a1}
 .agr-approve{background:#176b3a;color:#fff;border-color:#176b3a}
-.agr-reject{background:#ececec;color:#0d0d0c;border-color:#ccc}
+.agr-approve:hover{background:#11552e;color:#fff}
+.agr-reject{background:#a32020;color:#fff;border-color:#a32020}
 .agr-field-box:focus-visible{outline:3px solid #0d0d0c;outline-offset:2px}
 .agr-skip{position:absolute;left:-999px}
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
@@ -677,7 +693,7 @@ const AGR_JS = `
     btn.addEventListener('click', function(){
       var dialog = document.getElementById('agr-approve-dialog');
       var form = document.getElementById('agr-approve-form');
-      var id = (location.pathname.match(/deals\/(\d+)/) || [])[1];
+      var id = (location.pathname.match(/deals\\/(\\d+)/) || [])[1];
       if (!dialog || !form || !id) return;
       form.action = '/admin/deals/' + id + '/' + btn.getAttribute('data-agr-approve');
       if (dialog.showModal) dialog.showModal();
@@ -771,6 +787,8 @@ const AGR_JS = `
     if (fieldsField) fieldsField.value = Object.keys(done).join(',');
     var ready = adopted && readyTags && consent && consent.checked && nameInput && String(nameInput.value || '').trim().length >= 2;
     if (finish) { finish.disabled = !ready; finish.classList.toggle('ready', ready); finish.textContent = 'Sign'; }
+    var current = adopted ? nextOpen() : null;
+    tags.forEach(function(tag){ tag.classList.toggle('current', tag === current); });
   }
   function placeTags(){
     Array.prototype.forEach.call(root.querySelectorAll('.agr-pdf-page'), function(page){
@@ -853,7 +871,7 @@ const AGR_JS = `
   if (adoptBtn) adoptBtn.addEventListener('click', function(){
     var name = nameInput ? String(nameInput.value || '').trim() : '';
     if (name.length < 2) { if (nameInput) nameInput.focus(); return; }
-    var initials = initialsInput && String(initialsInput.value || '').trim() ? String(initialsInput.value || '').trim().toUpperCase() : name.split(/\s+/).map(function(p){ return p.charAt(0); }).join('').slice(0, 6);
+    var initials = initialsInput && String(initialsInput.value || '').trim() ? String(initialsInput.value || '').trim().toUpperCase() : name.split(/\\s+/).map(function(p){ return p.charAt(0); }).join('').slice(0, 6);
     if (signatureField) signatureField.value = drawnSign || scriptPng(name, 640, 160);
     if (initialsImageField) initialsImageField.value = drawnInit || scriptPng(initials, 320, 120);
     if (initialsFieldSafe()) document.getElementById('agr-initials').value = initials;
@@ -937,10 +955,8 @@ const AGR_JS = `
     var box = document.createElement('button');
     box.type = 'button';
     box.className = 'agr-field-box' + (field === selected ? ' selected' : '');
-    var colors = { customer: '#e07a2f', matt: '#2f6fed', adam: '#7a4fd6', sender: '#5c5852' };
-    box.style.background = colors[field.role] || '#ffe566';
-    box.style.color = '#fff';
-    box.innerHTML = '<span class="agr-drag" aria-hidden="true">⋮⋮</span> ' + (field.label || field.field_type);
+    box.setAttribute('data-role', field.role || 'customer');
+    box.innerHTML = (field.label || field.field_type);
     box.addEventListener('click', function(){ selected = field; showProps(); renderBoxes(); });
     box.style.left = (field.x * scale) + 'px';
     box.style.top = ((pageH - field.y - field.h) * scale) + 'px';
@@ -1039,8 +1055,9 @@ const AGR_JS = `
           var wrap = document.createElement('div');
           wrap.className = 'agr-pdf-page';
           wrap.setAttribute('data-page', String(n));
-          wrap.setAttribute('data-pdf-width', String(viewport.width));
-          wrap.setAttribute('data-pdf-height', String(viewport.height));
+          var baseViewport = pdfPage.getViewport({ scale: 1 });
+          wrap.setAttribute('data-pdf-width', String(baseViewport.width));
+          wrap.setAttribute('data-pdf-height', String(baseViewport.height));
           var canvas = document.createElement('canvas');
           canvas.width = viewport.width;
           canvas.height = viewport.height;
@@ -2871,7 +2888,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       ${frozen}
       <h2>Timeline</h2>
       <ol class="agr-tl">${events.map((e) => `<li><time>${agrEsc(e.at)} UTC</time>${agrEsc(e.kind)}: ${agrEsc(e.detail || '')}</li>`).join('') || '<li>No events yet.</li>'}</ol>
-      ${canVoid ? `<h2>Void this agreement</h2><p class="agr-lead">A signed agreement cannot be edited. Void it with a reason if it should no longer be used.</p><form class="agr-form" method="post" action="/admin/deals/${deal.id}/void"><label class="wide"><span>Reason</span><textarea name="reason" required maxlength="500"></textarea></label><div class="wide"><button class="agr-btn" type="submit">Void agreement</button></div></form>` : `<p class="agr-note">Voided: ${agrEsc(deal.void_reason || '')}</p>`}`;
+      ${canVoid ? `<h2>Void this agreement</h2><p class="agr-lead">A signed agreement cannot be edited. Void it with a reason if it should no longer be used.</p><form class="agr-form" method="post" action="/admin/deals/${deal.id}/void"><label class="wide"><span>Reason</span><textarea name="reason" required maxlength="500"></textarea></label><div class="wide"><button class="agr-btn danger" type="submit">Void agreement</button></div></form>` : `<p class="agr-note">Voided: ${agrEsc(deal.void_reason || '')}</p>`}`;
     return agrAdminShell('Deal', 'deals', body, msg);
   }
 
@@ -2971,7 +2988,8 @@ async function agreementsPublic(req, env, url, p) {
   if (!p.startsWith('/agreement/') && !p.startsWith('/agreement-assets/')) return null;
   await agrEnsure(env);
   const ip = agrIp(req);
-  if (!(await agrRateLimit(env, 'sign', ip, 30, 15 * 60 * 1000))) {
+  const counted = req.method === 'POST' || (!p.startsWith('/agreement-assets/') && !/\/(document|download|page\/\d+)$/.test(p));
+  if (counted && !(await agrRateLimit(env, req.method === 'POST' ? 'sign-post' : 'sign', ip, req.method === 'POST' ? 20 : 60, 15 * 60 * 1000))) {
     return new Response('Too many requests. Try again later.', { status: 429, headers: { 'cache-control': 'no-store' } });
   }
   if (p === '/agreement-assets/pdf.min.mjs' || p === '/agreement-assets/pdf.worker.min.mjs') return agrPdfJsAsset(p);

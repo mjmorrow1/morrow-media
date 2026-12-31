@@ -209,7 +209,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!run) continue;
     used.add(run);
     const role = agrBlockRole(label.item, items);
-    const field = { page: label.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 4, w: Math.max(80, run.w), h: 22 };
+    const field = { page: label.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 1, w: Math.max(48, run.w), h: 16 };
     add(field);
     signatures.push(field);
   }
@@ -228,7 +228,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!headingNear) continue;
     used.add(run);
     const role = agrBlockRole(run, items);
-    const field = { page: run.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 4, w: Math.max(80, run.w), h: 22 };
+    const field = { page: run.page, field_type: 'signature', role, label: 'Signature', x: run.x, y: run.y - 1, w: Math.max(48, run.w), h: 16 };
     add(field);
     signatures.push(field);
   }
