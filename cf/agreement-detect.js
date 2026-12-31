@@ -238,7 +238,7 @@ function agrDetectFieldsFromLines(lines, kind) {
     if (!run) continue;
     used.add(run);
     const role = agrDateRole(label, signatures, items);
-    add({ page: label.page, field_type: 'date', role, label: 'Date signed', required: 0, x: run.x, y: run.y - 2, w: Math.max(118, run.w), h: 16 });
+    add({ page: label.page, field_type: 'date', role, label: 'Date signed', required: 0, x: run.x, y: run.y - 2, w: Math.max(128, run.w), h: 18 });
   }
 
   const grouped = [];
@@ -257,21 +257,23 @@ function agrDetectFieldsFromLines(lines, kind) {
       const role = agrNamedRole(nameLine[1]) || 'customer';
       add({ page: line.page, field_type: 'name', role, label: 'Full name', required: 0, cover_text: 0, x: line.x, y: line.y - 2, w: Math.max(80, line.w), h: 14 });
     }
+  }
+  for (const item of items) {
+    const text = item.text;
     const brand = text.match(/under the brand\s+(.+?)\s+\((@[^)]+)\)/i) || text.match(/Company \/ Social Media Brand:\s*(.+?)\s+\((@[^)]+)\)/i);
     if (brand) {
       const brandAt = text.indexOf(brand[1]);
       const handleAt = text.indexOf(brand[2]);
-      const brandX = agrTextX(line, brandAt);
-      const handleX = agrTextX(line, handleAt);
-      const handleEndX = agrTextX(line, handleAt + brand[2].length);
-      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand', x: brandX, y: line.y - 2, w: Math.max(48, handleX - brandX - 2), h: 14 });
-      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle', x: handleX, y: line.y - 2, w: Math.max(40, handleEndX - handleX), h: 14 });
+      const brandBox = agrSliceBox(item, brandAt, brandAt + brand[1].length);
+      const handleBox = agrSliceBox(item, handleAt, handleAt + brand[2].length);
+      add({ page: item.page, field_type: 'text', role: 'sender', merge_var: 'business_name', cover_text: 1, required: 0, label: 'Brand', x: brandBox.x, y: brandBox.y - 1, w: brandBox.w, h: brandBox.h + 2 });
+      add({ page: item.page, field_type: 'text', role: 'sender', merge_var: 'social_handle', cover_text: 1, required: 0, label: 'Handle', x: handleBox.x, y: handleBox.y - 1, w: handleBox.w, h: handleBox.h + 2 });
     }
     const email = text.match(/Email:\s*(\S+@\S+)/i);
     if (email) {
       const emailAt = text.indexOf(email[1]);
-      const emailX = agrTextX(line, emailAt);
-      add({ page: line.page, field_type: 'text', role: 'sender', merge_var: 'email', cover_text: 1, required: 0, label: 'Email', x: emailX, y: line.y - 3, w: Math.max(80, line.x + line.w - emailX), h: 16 });
+      const emailBox = agrSliceBox(item, emailAt, emailAt + email[1].length);
+      add({ page: item.page, field_type: 'text', role: 'sender', merge_var: 'email', cover_text: 1, required: 0, label: 'Email', x: emailBox.x, y: emailBox.y - 1, w: emailBox.w, h: emailBox.h + 2 });
     }
   }
 
@@ -287,9 +289,40 @@ function agrDetectFieldsFromLines(lines, kind) {
   return agrDedupeFields(fields);
 }
 
+const AGR_HELV = {
+  ' ': 278, '!': 278, '"': 355, '#': 556, '$': 556, '%': 889, '&': 667, "'": 191, '(': 333, ')': 333, '*': 389, '+': 584, ',': 278, '-': 333, '.': 278, '/': 278,
+  0: 556, 1: 556, 2: 556, 3: 556, 4: 556, 5: 556, 6: 556, 7: 556, 8: 556, 9: 556, ':': 278, ';': 278, '<': 584, '=': 584, '>': 584, '?': 556, '@': 1015,
+  A: 667, B: 667, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 500, K: 667, L: 556, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611,
+  '[': 278, '\\': 278, ']': 278, '^': 469, _: 556, '`': 333,
+  a: 556, b: 556, c: 500, d: 556, e: 556, f: 278, g: 556, h: 556, i: 222, j: 222, k: 500, l: 222, m: 833, n: 556, o: 556, p: 556, q: 556, r: 333, s: 500, t: 278, u: 556, v: 500, w: 722, x: 500, y: 500, z: 500,
+  '{': 334, '|': 260, '}': 334, '~': 584,
+};
+
+function agrHelveticaWidth(text, size) {
+  let units = 0;
+  const value = String(text || '');
+  for (let i = 0; i < value.length; i++) units += AGR_HELV[value[i]] || 556;
+  return units * (Number(size) || 11) / 1000;
+}
+
+function agrSliceBox(item, start, end) {
+  const text = String(item.text || '');
+  const size = Number(item.h) || 11;
+  const full = agrHelveticaWidth(text, size) || Number(item.w) || 40;
+  const scale = (Number(item.w) || full) / full;
+  const from = Math.max(0, start);
+  const to = Math.max(from, end);
+  return {
+    x: Number(item.x) + agrHelveticaWidth(text.slice(0, from), size) * scale,
+    y: Number(item.y) || 0,
+    w: Math.max(8, agrHelveticaWidth(text.slice(from, to), size) * scale),
+    h: size,
+  };
+}
+
 function agrTextX(line, index) {
-  const len = Math.max(1, String(line.text || '').length);
-  return line.x + (Math.max(0, index) / len) * (line.w || 40);
+  const box = agrSliceBox(line, 0, Math.max(0, index));
+  return box.x + box.w;
 }
 
 function agrSignFieldWidth(run, items) {

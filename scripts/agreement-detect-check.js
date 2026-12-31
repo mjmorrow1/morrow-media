@@ -10,7 +10,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
 function loadDetector() {
   const src = fs.readFileSync(path.join(ROOT, 'cf/agreement-detect.js'), 'utf8');
-  return new Function(src + '\nreturn { agrDetectFieldsFromLines };')();
+  return new Function(src + '\nreturn { agrDetectFieldsFromLines, agrSliceBox };')();
 }
 
 async function syntheticVendorPdf() {
@@ -94,7 +94,7 @@ function summarize(fields) {
 }
 
 (async () => {
-  const { agrDetectFieldsFromLines } = loadDetector();
+  const { agrDetectFieldsFromLines, agrSliceBox } = loadDetector();
   const bytes = await syntheticVendorPdf();
   const serverLines = await extractItems(bytes);
   const browserLines = serverLines.map((line) => Object.assign({}, line));
@@ -132,10 +132,22 @@ function summarize(fields) {
   }
   const brand = serverFields.find((f) => f.merge_var === 'business_name' && f.page === 3);
   assert(brand && brand.x > 48, 'brand field still covers the printed label');
-  for (const page of [1, 3]) {
-    const handle = serverFields.find((f) => f.merge_var === 'social_handle' && f.page === page);
-    assert(handle && handle.w < 90, 'handle field on page ' + page + ' covers the closing parenthesis');
-  }
+  const page3 = serverLines.find((line) => line.page === 3 && /Company \/ Social Media Brand:/.test(line.text));
+  const emailLine = serverLines.find((line) => line.page === 3 && /^Email:/.test(line.text));
+  assert(page3 && emailLine, 'fixture missing the brand or email line');
+  const brandAt = page3.text.indexOf('Chen Studio');
+  const handleAt = page3.text.indexOf('@chenstudio');
+  const emailAt = emailLine.text.indexOf('riley@example.com');
+  const brandBox = agrSliceBox(page3, brandAt, brandAt + 'Chen Studio'.length);
+  const handleBox = agrSliceBox(page3, handleAt, handleAt + '@chenstudio'.length);
+  const emailBox = agrSliceBox(emailLine, emailAt, emailAt + 'riley@example.com'.length);
+  const handle = serverFields.find((f) => f.merge_var === 'social_handle' && f.page === 3);
+  const email = serverFields.find((f) => f.merge_var === 'email' && f.page === 3);
+  assert(brand && Math.abs(brand.x - brandBox.x) < 0.6 && Math.abs(brand.w - brandBox.w) < 0.8, 'brand cover does not match the printed brand run');
+  assert(handle && Math.abs(handle.x - handleBox.x) < 0.6 && Math.abs(handle.w - handleBox.w) < 0.8, 'handle cover does not match the printed handle run');
+  assert(email && Math.abs(email.x - emailBox.x) < 0.6 && Math.abs(email.w - emailBox.w) < 0.8, 'email cover does not match the printed email run');
+  assert(handle.x > brand.x + brand.w, 'handle cover overlaps the brand cover');
+  assert(handle.x + handle.w < page3.x + page3.w - 1, 'handle cover extends past the printed handle');
   console.log('agreement-detect-check ok');
   console.log(summarize(serverFields));
 })().catch((err) => {

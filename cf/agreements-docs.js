@@ -263,14 +263,32 @@ async function agrStampPdf(env, deal, plan) {
         const cropped = await agrCropInkPng(bytes);
         const img = await doc.embedPng(cropped || bytes);
         const pageH = page.getHeight();
-        const minH = field.field_type === 'signature' ? 24 : 18;
-        const maxH = field.field_type === 'signature' ? 36 : 28;
+        if (field.field_type === 'initials') {
+          const maxH = Math.max(8, Math.min(18, h, pageH - y - 2));
+          const minH = Math.min(14, maxH);
+          let scale = Math.min(maxH / img.height, w / img.width);
+          let dw = img.width * scale;
+          let dh = img.height * scale;
+          if (dh < minH && img.height > 0) {
+            const grow = minH / dh;
+            if (dw * grow <= w && dh * grow <= maxH) {
+              dw *= grow;
+              dh *= grow;
+            }
+          }
+          dw = Math.min(w, Math.max(8, dw));
+          dh = Math.min(maxH, Math.max(8, dh));
+          page.drawImage(img, { x, y: Math.max(2, y), width: dw, height: dh });
+          continue;
+        }
+        const minH = 24;
+        const maxH = 36;
         const room = Math.max(minH, Math.min(maxH, pageH - y - 2));
         let dh = Math.min(maxH, Math.max(minH, h, room));
         dh = Math.min(dh, room);
         let scale = dh / img.height;
         let dw = img.width * scale;
-        const maxW = Math.max(w, field.field_type === 'signature' ? 150 : 72);
+        const maxW = Math.max(w, 150);
         if (dw > maxW) {
           scale = maxW / img.width;
           dw = maxW;
@@ -293,7 +311,13 @@ async function agrStampPdf(env, deal, plan) {
     if (field.field_type === 'text' && field.merge_var === 'customer_name' && (snap.fields || []).some((other) => other.field_type === 'name' && other.role === 'customer' && Number(other.page) === Number(field.page))) continue;
     const text = agrPdfSafe(agrFieldValue(field, deal, field.role, values));
     if (!text || text === '______________') continue;
-    if (Number(field.cover_text)) page.drawRectangle({ x: x - 1, y: y - 2, width: w + 2, height: h + 4, color: rgb(1, 1, 1) });
+    if (Number(field.cover_text)) {
+      const pad = 2;
+      page.drawRectangle({ x: x - pad, y: y - pad, width: w + pad * 2, height: h + pad * 2, color: rgb(1, 1, 1) });
+      const size = Math.max(8, Math.min(12, h - 2));
+      page.drawText(text.slice(0, 80), { x, y: y + 1, size, font, color: rgb(0.08, 0.08, 0.07) });
+      continue;
+    }
     const size = Math.max(8, Math.min(12, h - 2));
     page.drawText(text.slice(0, 80), { x: x + 2, y: y + 3, size, font, color: rgb(0.08, 0.08, 0.07) });
   }
@@ -525,8 +549,8 @@ function agrDocFieldHtml(field, deal, snap, signRole, values, interactive) {
   if (field.role === 'sender' || field.field_type === 'text' || field.field_type === 'name' || field.field_type === 'date') {
     const value = field.field_type === 'date' && !signed && field.role !== 'sender' ? '' : agrFieldValue(field, deal, field.role, values);
     if (field.field_type === 'date') {
-      const mark = value ? '' : '<span class="agr-cal" aria-hidden="true"></span>';
-      return `<span class="agr-doc-field agr-doc-date" style="${style}">${mark}${agrEsc(value || '')}</span>`;
+      const shown = value || 'Date signed (auto)';
+      return `<span class="agr-doc-field agr-doc-date" data-role="${agrEsc(field.role)}" style="${style}">${agrEsc(shown)}</span>`;
     }
     if (value) return `<span class="agr-doc-field agr-doc-text${Number(field.cover_text) ? ' cover' : ''}" style="${style}">${agrEsc(value)}</span>`;
   }

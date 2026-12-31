@@ -302,6 +302,9 @@ body:has(.agr-recip-head){background:#F5F5F5}
 .agr-doc-wait{background:#ececec;border:1px dashed #6d6a64;color:#3f3c38}
 .agr-doc-text,.agr-doc-date{display:flex;align-items:center;gap:4px;background:transparent;color:#0d0d0c;font:500 12px/1.1 var(--sans);white-space:nowrap;overflow:visible}
 .agr-doc-text.cover{background:#fff;box-shadow:0 0 0 3px #fff}
+.agr-doc-date{padding:0 4px;border:1.5px solid #143028;background:#F0D24A;color:#143028;font:650 10px/1.1 var(--sans)}
+.agr-doc-date[data-role="matt"]{background:#d6e4ff;border-color:#1d4fbf;color:#10244f}
+.agr-doc-date[data-role="adam"]{background:#eadcff;border-color:#6b3fbf;color:#2d1658}
 .agr-avatar span[aria-hidden="true"]{color:#fff;font:600 11px/1 var(--sans)}
 .agr-final-bar p{font-size:14px}
 .agr-sign.agr-recip{padding-bottom:120px}
@@ -510,7 +513,7 @@ const AGR_JS = `
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
-    ctx.font = '600 ' + size + 'px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive';
+    ctx.font = '600 ' + size + 'px Helvetica, Arial, sans-serif';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(text || ''), 16, height / 2);
     return cropCanvas(canvas);
@@ -947,7 +950,7 @@ const AGR_JS = `
     var ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = '#0d0d0c';
-    ctx.font = '600 72px "Segoe Script", "Snell Roundhand", "Times New Roman", serif';
+    ctx.font = '600 72px Helvetica, Arial, sans-serif';
     ctx.fillText(String(text || ''), 16, height / 2 + 18);
     return cropCanvas(canvas);
   }
