@@ -5,6 +5,18 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { hash } = require('./hash-password');
+const vm = require('vm');
+
+function assertScriptsParse(html, label) {
+  const found = [...String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  for (const match of found) {
+    const attrs = match[1] || '';
+    const body = match[2] || '';
+    if (/type=["']application\/json["']/.test(attrs) || !body.trim()) continue;
+    try { new vm.Script(body, { filename: label }); }
+    catch (err) { throw new Error(label + ' script failed to parse: ' + err.message); }
+  }
+}
 
 const ROOT = path.join(__dirname, '..');
 const Database = require('better-sqlite3');
@@ -28,22 +40,98 @@ function d1(db) {
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 const TEST_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
-function signBody(name, spots, initials) {
+function signBody(name, spots, initials, fields) {
   return new URLSearchParams({
     consent: '1',
     signer_name: name,
-    spots,
+    spots: spots || '',
+    fields: fields || '',
     initials,
     adopted: '1',
     signature: TEST_PNG,
     initials_image: TEST_PNG,
   }).toString();
 }
+async function fieldSignBody(base, token, name, initials) {
+  const html = await (await fetch(base + '/agreement/' + token)).text();
+  const ids = [...html.matchAll(/data-field-id="(\d+)"[^>]*data-required="1"/g)].map((m) => m[1]);
+  if (!ids.length) throw new Error('signing page missing required document fields for ' + name);
+  return signBody(name, '', initials, ids.join(','));
+}
 
 async function signStripe(secret, payload) {
   const t = Math.floor(Date.now() / 1000);
   const mac = crypto.createHmac('sha256', secret).update(t + '.' + payload).digest('hex');
   return 't=' + t + ',v1=' + mac;
+}
+
+function pdfBytes(body) {
+  if (!body) return Buffer.alloc(0);
+  if (Buffer.isBuffer(body)) return body;
+  if (body instanceof Uint8Array) return Buffer.from(body);
+  if (body instanceof ArrayBuffer) return Buffer.from(body);
+  return Buffer.from(body);
+}
+
+function pdfInflatedText(body) {
+  const buf = pdfBytes(body);
+  const text = buf.toString('latin1');
+  const zlib = require('zlib');
+  let out = text;
+  const re = /stream\r?\n([\s\S]*?)endstream/g;
+  let match;
+  while ((match = re.exec(text))) {
+    const raw = Buffer.from(match[1], 'latin1');
+    try { out += zlib.inflateSync(raw).toString('latin1'); } catch (_) {
+      try { out += zlib.inflateSync(raw.subarray(0, raw.length - 1)).toString('latin1'); } catch (__) { out += match[1]; }
+    }
+  }
+  return out;
+}
+
+function assertPdfStructure(body, label) {
+  const buf = pdfBytes(body);
+  const text = buf.toString('latin1');
+  assert(text.startsWith('%PDF-'), label + ' is not a PDF');
+  const start = text.lastIndexOf('startxref');
+  assert(start >= 0, label + ' missing startxref');
+  const xrefPos = Number(String(text.slice(start + 'startxref'.length)).trim().split(/\s+/)[0]);
+  assert(Number.isFinite(xrefPos) && text.slice(xrefPos, xrefPos + 4) === 'xref', label + ' startxref does not point at xref');
+  const xref = text.slice(xrefPos);
+  const lines = xref.split('\n');
+  const size = Number((lines[1] || '').trim().split(/\s+/)[1]);
+  assert(size > 1, label + ' xref size missing');
+  for (let i = 1; i < size; i++) {
+    const entry = lines[2 + i] || '';
+    const off = Number(entry.slice(0, 10));
+    const marker = i + ' 0 obj';
+    assert(text.slice(off, off + marker.length) === marker, label + ' xref offset ' + off + ' does not point at ' + marker);
+  }
+  const lengths = [...text.matchAll(/\/Length (\d+) >>\nstream\n/g)];
+  for (const match of lengths) {
+    const declared = Number(match[1]);
+    const streamStart = match.index + match[0].length;
+    const streamEnd = text.indexOf('endstream', streamStart);
+    assert(streamEnd >= streamStart, label + ' stream missing endstream');
+    let actual = streamEnd - streamStart;
+    if (actual > 0 && (buf[streamEnd - 1] === 0x0A || buf[streamEnd - 1] === 0x0D)) actual -= 1;
+    if (actual > 0 && buf[streamEnd - 1] === 0x0D && buf[streamEnd - 2] === 0x0A) actual -= 1;
+    assert(actual === declared, label + ' stream /Length ' + declared + ' does not match byte length ' + actual);
+  }
+}
+
+function assertBindingPdf(msg, label) {
+  const att = msg && msg.attachments && msg.attachments[0];
+  assert(att && att.content instanceof Uint8Array, label + ' attachment was not raw bytes');
+  const head = Buffer.from(att.content.subarray(0, 5)).toString('latin1');
+  assert(head === '%PDF-', label + ' attachment did not start with %PDF-');
+}
+
+function assertBase64Pdf(content, label) {
+  assert(typeof content === 'string', label + ' attachment was not a base64 string');
+  assert(content.startsWith('JVBERi0'), label + ' attachment was not base64 PDF text');
+  const raw = Buffer.from(content, 'base64');
+  assert(raw.subarray(0, 5).toString('latin1') === '%PDF-', label + ' base64 attachment did not decode to a PDF');
 }
 
 (async () => {
@@ -135,15 +223,21 @@ async function signStripe(secret, payload) {
   const page = await fetch(base + '/agreement/' + token);
   const pageHtml = await page.text();
   assert(page.status === 200, 'signing page status ' + page.status);
-  assert(pageHtml.includes('Website Services Agreement'), 'signing page missing the agreement title');
-  assert(pageHtml.includes('SouthBridge Media LLC'), 'signing page missing SouthBridge Media LLC');
-  assert(pageHtml.includes('2040 Lakewood Club Dr S'), 'signing page missing the company address');
-  assert(!pageHtml.includes('DRAFT'), 'signing page still shows the draft placeholder');
-  assert(pageHtml.includes('Jordan Lee'), 'signing page missing customer name');
+  assert(pageHtml.includes('data-agr-doc') && pageHtml.includes('/page/1'), 'signing page missing the document pages');
+  assert(pageHtml.includes('Page 1 of') && pageHtml.includes('Document preview') && pageHtml.includes('More actions'), 'signing page missing the recipient preview chrome');
+  assert(pageHtml.includes('Final PDF version will be available once all recipients have signed the document.'), 'signing page missing the final PDF notice');
+  const pageImg = await fetch(base + '/agreement/' + token + '/page/1');
+  const pageImgBytes = Buffer.from(await pageImg.arrayBuffer());
+  assert(pageImg.status === 200 && pageImgBytes[0] === 0xff && pageImgBytes[1] === 0xd8, 'signing page image was not a JPEG');
+  assert(pageHtml.includes('Adopt your signature') && pageHtml.includes('data-field-type="signature"') && pageHtml.includes('data-field-type="initials"'), 'plan signing page missing the adopt step or signature and initials fields');
   assert(pageHtml.includes('ESIGN'), 'signing page missing ESIGN consent');
-  assert(pageHtml.includes('aria-label="Sign here, client"') && pageHtml.includes('aria-label="Initial here, page 1"') && pageHtml.includes('Adopt your signature') && pageHtml.includes('0 of 2 required'), 'plan signing page missing the adopt step or client sign and initial tags');
+  const docPdf = await fetch(base + '/agreement/' + token + '/document');
+  const docPdfBytes = Buffer.from(await docPdf.arrayBuffer());
+  assert(docPdf.status === 200 && docPdfBytes.subarray(0, 5).toString('latin1') === '%PDF-', 'signing document route did not return the template PDF');
   assert(pageHtml.includes('id="agr-next"') && pageHtml.includes('header-cta') && pageHtml.includes('--header-cta-bg:#F0D24A') && pageHtml.includes('id="agr-adopt-btn"'), 'signing page missing the yellow Work with us button style');
   assert(pageHtml.includes('id="agr-signing"') && pageHtml.includes('Saving your signed agreement, this can take a few seconds.') && pageHtml.includes('Signing...'), 'signing page missing the Signing progress state');
+  assertScriptsParse(pageHtml, 'signing page');
+  assert(pageHtml.includes('agr-consent') && pageHtml.includes('agr-legend') && pageHtml.includes('Adopt your signature'), 'signing page missing consent, legend, or adopt structure');
 
   const noConsent = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
@@ -156,14 +250,19 @@ async function signStripe(secret, payload) {
   const signed = await fetch(base + '/agreement/' + token + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, 'user-agent': 'AgreementsCheck/1.0' },
-    body: signBody('Jordan Lee', 'init1,sign', 'JL'),
+    body: await fieldSignBody(base, token, 'Jordan Lee', 'JL'),
     redirect: 'manual',
   });
   assert(signed.status === 303, 'sign failed: ' + signed.status);
   assert(String(signed.headers.get('location') || '').includes('/pay'), 'sign did not continue to payment');
+  const signedBindingMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed'));
+  assert(signedBindingMail, 'signed agreement email was not sent through the Cloudflare binding');
+  assertBindingPdf(signedBindingMail, 'Cloudflare EMAIL binding');
 
   const deal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('jordan@example.com');
   assert(deal && deal.rendered_sha256 && deal.rendered_html, 'signed deal missing frozen hash');
+  const signedPdf = db.prepare('SELECT body FROM agreement_files WHERE key = ?').get(deal.pdf_key);
+  assertPdfStructure(signedPdf && signedPdf.body, 'signed agreement PDF');
   const hash1 = deal.rendered_sha256;
   db.prepare(`UPDATE agreement_templates SET body = 'changed after signing' WHERE slug = 'website-plan'`).run();
   const again = db.prepare('SELECT rendered_sha256, rendered_html FROM agreement_deals WHERE id = ?').get(deal.id);
@@ -238,11 +337,11 @@ async function signStripe(secret, payload) {
   const ownerPremierToken = String(ownerPremierMail && ownerPremierMail.text || '').match(/\/agreement\/([a-f0-9]{64})/);
   assert(ownerPremierToken, 'Premier Suite signing email missing token');
   const ownerPremierPage = await (await fetch(base + '/agreement/' + ownerPremierToken[1])).text();
-  assert(ownerPremierPage.includes('Premier Suite') && ownerPremierPage.includes('$1,999') && ownerPremierPage.includes('quarterly business strategy and growth call'), 'Premier Suite signing page missing the plan description');
+  assert(ownerPremierPage.includes('data-agr-doc') && ownerPremierPage.includes('Page 1 of'), 'Premier Suite signing page missing the document viewer');
   const ownerPremierSigned = await fetch(base + '/agreement/' + ownerPremierToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
-    body: signBody('Premier Owner', 'init1,sign', 'PO'),
+    body: await fieldSignBody(base, ownerPremierToken[1], 'Premier Owner', 'PO'),
     redirect: 'manual',
   });
   assert(ownerPremierSigned.status === 303 && String(ownerPremierSigned.headers.get('location') || '').includes('/pay'), 'Premier Suite sign did not continue to payment');
@@ -264,6 +363,183 @@ async function signStripe(secret, payload) {
   assert(ownerPremierPaid.status === 200, 'Premier Suite invoice.paid webhook failed');
   const ownerPremierComm = db.prepare('SELECT * FROM agreement_commissions WHERE deal_id = ?').get(ownerPremierDeal.id);
   assert(ownerPremierComm && ownerPremierComm.amount_cents === 100000 && ownerPremierComm.status === 'owed', 'Premier Suite commission was not created as $1,000 owed');
+
+  const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
+  const fixture = await PDFDocument.create();
+  const fixturePage = fixture.addPage([612, 792]);
+  const fixtureFont = await fixture.embedFont(StandardFonts.Helvetica);
+  fixturePage.drawText('Printed Name Placeholder', { x: 72, y: 700, size: 12, font: fixtureFont, color: rgb(0, 0, 0) });
+  fixturePage.drawText('Synthetic base agreement', { x: 72, y: 740, size: 16, font: fixtureFont });
+  const fixtureBytes = await fixture.save();
+  const uploadForm = new FormData();
+  uploadForm.set('name', 'Synthetic Base');
+  uploadForm.set('kind', 'base');
+  uploadForm.set('pdf', new Blob([fixtureBytes], { type: 'application/pdf' }), 'synthetic-base.pdf');
+  const uploaded = await fetch(base + '/admin/agreements/documents', { method: 'POST', headers: { origin: base, cookie }, body: uploadForm, redirect: 'manual' });
+  assert(uploaded.status === 303, 'template upload failed: ' + uploaded.status);
+  const uploadedLoc = String(uploaded.headers.get('location') || '');
+  const templateId = (uploadedLoc.match(/documents\/(\d+)/) || [])[1];
+  assert(templateId, 'template upload did not open the field editor');
+  const editorHtml = await (await fetch(base + '/admin/agreements/documents/' + templateId, { headers: { cookie } })).text();
+  assert(editorHtml.includes('agr-field-editor') && editorHtml.includes('Add initials to every page') && editorHtml.includes('Cover underlying text'), 'field editor missing placement controls');
+  assert(editorHtml.includes('Show all') && editorHtml.includes('Assign to') && editorHtml.includes('Require approval') && editorHtml.includes('Field properties'), 'field editor missing the palette, role assignment, or properties panel');
+  const sendPage = await (await fetch(base + '/admin/deals/new', { headers: { cookie } })).text();
+  assert(sendPage.includes('Add recipients') && sendPage.includes('Email subject') && sendPage.includes('Allow downloading'), 'send page missing the workflow stepper or delivery settings');
+  for (const removed of ['Custom variable', 'Search variables', 'Tokens fill from this form.', 'agr-vars-title', 'agr-var-count', 'custom_var_name', 'custom_var_value']) {
+    assert(!sendPage.includes(removed), 'send page still contains removed variables control: ' + removed);
+  }
+  assertScriptsParse(sendPage, 'send page');
+  assertScriptsParse(editorHtml, 'field editor');
+  const savedFields = await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ fields: [
+      { page: 1, field_type: 'text', role: 'sender', required: false, merge_var: 'customer_name', cover_text: true, x: 72, y: 696, w: 180, h: 16, label: 'Customer name' },
+      { page: 1, field_type: 'initials', role: 'customer', required: true, x: 500, y: 28, w: 54, h: 22, label: 'Initials' },
+      { page: 1, field_type: 'signature', role: 'customer', required: true, x: 72, y: 120, w: 200, h: 36, label: 'Signature' },
+      { page: 1, field_type: 'date', role: 'customer', required: false, x: 300, y: 120, w: 140, h: 16, label: 'Date signed' },
+    ] }),
+  });
+  assert(savedFields.status === 200, 'field save failed: ' + savedFields.status);
+  const fieldRows = db.prepare('SELECT * FROM agreement_template_fields WHERE template_id = ?').all(Number(templateId));
+  assert(fieldRows.length === 4 && fieldRows.some((f) => f.cover_text === 1 && Number(f.x) === 72), 'saved fields were not stored in PDF points');
+  const uploadSend = await fetch(base + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
+    body: 'customer_name=Morgan+Blake&business_name=Blake+Co&customer_email=morgan%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(uploadSend.status === 303, 'uploaded template send failed: ' + uploadSend.status + ' ' + uploadSend.headers.get('location'));
+  const uploadDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('morgan@example.com');
+  assert(uploadDeal && uploadDeal.doc_snapshot_json && uploadDeal.doc_snapshot_json.includes('"customer_name":"Morgan Blake"'), 'send did not snapshot the template fields and merge values');
+  assert(uploadDeal.document_type && uploadDeal.counterparty_name === 'Blake Co' && uploadDeal.agreement_date, 'deal metadata was not stored');
+  const snapBefore = uploadDeal.doc_snapshot_json;
+  await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ fields: [{ page: 1, field_type: 'signature', role: 'customer', required: true, x: 10, y: 10, w: 40, h: 20 }] }),
+  });
+  const snapAfter = db.prepare('SELECT doc_snapshot_json FROM agreement_deals WHERE id = ?').get(uploadDeal.id);
+  assert(snapAfter.doc_snapshot_json === snapBefore, 'later template edits changed a sent agreement snapshot');
+  const uploadDetail = await (await fetch(base + '/admin/deals/' + uploadDeal.id, { headers: { cookie } })).text();
+  const uploadToken = (uploadDetail.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
+  const uploadSigned = await fetch(base + '/agreement/' + uploadToken + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base },
+    body: await fieldSignBody(base, uploadToken, 'Morgan Blake', 'MB'),
+    redirect: 'manual',
+  });
+  assert(uploadSigned.status === 303, 'uploaded template sign failed: ' + uploadSigned.status);
+  const uploadAfter = db.prepare('SELECT pdf_key FROM agreement_deals WHERE id = ?').get(uploadDeal.id);
+  const uploadPdf = db.prepare('SELECT body FROM agreement_files WHERE key = ?').get(uploadAfter.pdf_key);
+  assertPdfStructure(uploadPdf && uploadPdf.body, 'uploaded template PDF');
+  const uploadText = pdfInflatedText(uploadPdf && uploadPdf.body).replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+  assert(uploadText.includes('Morgan Blake') && uploadText.includes('Certificate of completion'), 'stamped PDF missing the merge value or certificate page');
+  const uploadMail = emails.find((msg) => msg.attachments && msg.attachments[0] && String(msg.subject || '').includes('signed') && String(msg.to || '').includes('morgan@example.com'));
+  if (uploadMail) assertBindingPdf(uploadMail, 'uploaded template email');
+
+  const vendorFixture = await PDFDocument.create();
+  const vendorFont = await vendorFixture.embedFont(StandardFonts.Helvetica);
+  const drawVendor = (page, text, x, y, size) => page.drawText(text, { x, y, size: size || 11, font: vendorFont });
+  for (let n = 1; n <= 3; n++) {
+    const page = vendorFixture.addPage([612, 792]);
+    if (n === 1) drawVendor(page, 'and Riley Chen ("Creator"), who publishes content under the brand Chen Studio (@chenstudio).', 48, 720, 10);
+    drawVendor(page, 'Creator initials:', 48, 48);
+    drawVendor(page, '__________', 150, 48);
+    drawVendor(page, 'SouthBridge initials:', 250, 48);
+    drawVendor(page, 'Matt', 380, 48);
+    drawVendor(page, '__________', 410, 48);
+    drawVendor(page, 'Adam', 490, 48);
+    drawVendor(page, '__________', 524, 48);
+    if (n !== 3) continue;
+    drawVendor(page, 'SOUTHBRIDGE MEDIA, LLC', 48, 420);
+    drawVendor(page, 'By:', 48, 400);
+    drawVendor(page, '__________', 78, 400);
+    drawVendor(page, 'Date:', 200, 400);
+    drawVendor(page, '__________', 240, 400);
+    drawVendor(page, 'Name: Matthew Morrow, Member', 48, 382);
+    drawVendor(page, 'SOUTHBRIDGE MEDIA, LLC', 48, 320);
+    drawVendor(page, 'By:', 48, 300);
+    drawVendor(page, '__________', 78, 284);
+    drawVendor(page, 'Date:', 200, 300);
+    drawVendor(page, '__________', 240, 300);
+    drawVendor(page, 'Name: Adam Vanderloop, Member', 48, 266);
+    drawVendor(page, 'CREATOR / VENDOR', 48, 210);
+    drawVendor(page, 'Signature:', 48, 190);
+    drawVendor(page, '__________', 118, 190);
+    drawVendor(page, 'Date:', 230, 190);
+    drawVendor(page, '__________', 270, 190);
+    drawVendor(page, 'Name: Riley Chen', 48, 172);
+    drawVendor(page, 'Company / Social Media Brand: Chen Studio (@chenstudio)', 48, 154);
+    drawVendor(page, 'Email: riley@example.com', 48, 136);
+  }
+  const vendorForm = new FormData();
+  vendorForm.set('name', 'Synthetic Vendor');
+  vendorForm.set('kind', 'vendor');
+  vendorForm.set('pdf', new Blob([await vendorFixture.save()], { type: 'application/pdf' }), 'synthetic-vendor.pdf');
+  const vendorUpload = await fetch(base + '/admin/agreements/documents', { method: 'POST', headers: { origin: base, cookie }, body: vendorForm, redirect: 'manual' });
+  assert(vendorUpload.status === 303, 'vendor template upload failed: ' + vendorUpload.status);
+  const vendorTemplateId = (String(vendorUpload.headers.get('location') || '').match(/documents\/(\d+)/) || [])[1];
+  const autoFields = db.prepare('SELECT * FROM agreement_template_fields WHERE template_id = ?').all(Number(vendorTemplateId));
+  assert(autoFields.filter((f) => f.field_type === 'signature').length === 3, 'auto fields expected 3 signatures');
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'customer'), 'auto fields missing the creator signature');
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'matt'), 'auto fields missing the Matt signature');
+  assert(autoFields.some((f) => f.field_type === 'signature' && f.role === 'adam'), 'auto fields missing the Adam signature');
+  assert(autoFields.filter((f) => f.field_type === 'initials' && f.role === 'customer').length >= 3, 'auto fields missing creator initials on each page');
+  assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'customer').length === 1, 'auto fields missing the creator date');
+  assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'matt').length === 1, 'auto fields missing the Matt date');
+  assert(autoFields.filter((f) => f.field_type === 'date' && f.role === 'adam').length === 1, 'auto fields missing the Adam date');
+  assert(!autoFields.some((f) => f.field_type === 'name'), 'auto fields covered a printed signer name');
+  assert(!autoFields.some((f) => f.merge_var === 'customer_name'), 'auto fields duplicated the printed customer name');
+  assert(autoFields.some((f) => f.merge_var === 'business_name' && f.cover_text === 1), 'auto fields missing the covered brand');
+  assert(autoFields.some((f) => f.merge_var === 'social_handle' && f.cover_text === 1), 'auto fields missing the covered handle');
+  assert(autoFields.some((f) => f.merge_var === 'email' && f.cover_text === 1), 'auto fields missing the covered email');
+  const vendorEditor = await (await fetch(base + '/admin/agreements/documents/' + vendorTemplateId, { headers: { cookie } })).text();
+  assert(vendorEditor.includes('Looks good') && vendorEditor.includes('Fields were placed from the document'), 'editor did not show the auto-placed preview');
+
+  await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: base, cookie },
+    body: JSON.stringify({ require_approval: true, fields: [
+      { page: 1, field_type: 'signature', role: 'customer', required: true, x: 72, y: 120, w: 200, h: 36 },
+      { page: 1, field_type: 'initials', role: 'customer', required: true, x: 500, y: 28, w: 54, h: 22 },
+    ] }),
+  });
+  const madeApprover = await fetch(base + '/admin/users', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie }, body: 'email=approver.rep%40example.com', redirect: 'manual' });
+  const approverToken = decodeURIComponent(String(madeApprover.headers.get('location') || '').match(/issued=([^&]+)/)[1]);
+  await fetch(base + '/admin/setup-account', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base }, body: 'token=' + encodeURIComponent(approverToken) + '&password=rep-password-1&confirm=rep-password-1', redirect: 'manual' });
+  await fetch(base + '/admin/users/permissions', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie }, body: 'email=approver.rep%40example.com&perm=agreements', redirect: 'manual' });
+  const approverLogin = await fetch(base + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base }, body: 'email=approver.rep%40example.com&password=rep-password-1', redirect: 'manual' });
+  const approverCookie = (approverLogin.headers.getSetCookie ? approverLogin.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const held = await fetch(base + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie: approverCookie },
+    body: 'customer_name=Hold+Client&business_name=Hold+Co&customer_email=hold%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(held.status === 303 && String(held.headers.get('location') || '').includes('Submitted%20for%20approval'), 'rep send did not wait for approval');
+  const heldDeal = db.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('hold@example.com');
+  assert(heldDeal && heldDeal.status === 'pending_approval' && heldDeal.approval_status === 'to approve', 'approval status was not to approve');
+  const heldMail = emails.find((msg) => String(msg.to || '').includes('hold@example.com'));
+  assert(!heldMail, 'customer email was sent before approval');
+  const approved = await fetch(base + '/admin/deals/' + heldDeal.id + '/approve', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base, cookie },
+    body: 'message=Looks+good',
+    redirect: 'manual',
+  });
+  assert(approved.status === 303, 'owner approve failed');
+  const approvedDeal = db.prepare('SELECT status, approval_status, approval_note FROM agreement_deals WHERE id = ?').get(heldDeal.id);
+  assert(approvedDeal && approvedDeal.status === 'sent' && approvedDeal.approval_status === 'approved' && approvedDeal.approval_note === 'Looks good', 'approval did not mark the agreement approved');
+
+  let assetLimited = false;
+  for (let i = 0; i < 250; i++) {
+    const hit = await fetch(base + '/agreement/' + token + '/page/1');
+    if (hit.status === 429) { assetLimited = true; break; }
+  }
+  assert(assetLimited, 'page images were not rate limited');
+  const downloadLimited = await fetch(base + '/agreement/' + token + '/download');
+  assert(downloadLimited.status === 429, 'downloads were not covered by the asset rate limit');
 
   server.close();
 
@@ -317,7 +593,7 @@ async function signStripe(secret, payload) {
   const signed2 = await fetch(base2 + '/agreement/' + token2 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base2 },
-    body: signBody('Riley Chen', 'init1,sign', 'RC'),
+    body: await fieldSignBody(base2, token2, 'Riley Chen', 'RC'),
     redirect: 'manual',
   });
   assert(signed2.status === 303, 'no-stripe sign failed');
@@ -492,7 +768,7 @@ async function signStripe(secret, payload) {
   const signed3 = await fetch(base3 + '/agreement/' + token3[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Casey Ng', 'init1,sign', 'CN'),
+    body: await fieldSignBody(base3, token3[1], 'Casey Ng', 'CN'),
     redirect: 'manual',
   });
   assert(signed3.status === 303, 'rep customer sign failed');
@@ -587,6 +863,8 @@ async function signStripe(secret, payload) {
   const ownerSales = await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } });
   const ownerSalesHtml = await ownerSales.text();
   assert(ownerSales.status === 200, 'owner sales screen failed: ' + ownerSales.status);
+  assertScriptsParse(ownerSalesHtml, 'owner sales');
+  assert(ownerSalesHtml.includes('agr-admin') && ownerSalesHtml.includes('agr-block') && ownerSalesHtml.includes('#143028'), 'owner sales screen missing the redesigned sections');
   assert(ownerSalesHtml.includes('<h1>Sales</h1>'), 'owner sales screen missing Sales heading');
   assert(ownerSalesHtml.includes('Paid') && ownerSalesHtml.includes('Owed') && ownerSalesHtml.includes('Pending'), 'owner sales screen missing commission totals');
   assert(ownerSalesHtml.includes('Send an agreement') && ownerSalesHtml.includes('name="from" value="sales"'), 'owner sales screen missing the send form');
@@ -660,20 +938,13 @@ async function signStripe(secret, payload) {
   const ownerDealRows = await (await fetch(base3 + '/admin/deals', { headers: { cookie: ownerCookie3 } })).text();
   assert(ownerDealRows.includes('Matt signing link') && ownerDealRows.includes('Adam signing link'), 'owner deals page missing countersign links');
   const vendorPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
-  assert(vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
-  assert(vendorPage.includes('and Will Worthington (&quot;Creator&quot;), who publishes content under the brand Urban Florida Fishing (@urbanfloridafishing)'), 'vendor agreement missing the filled creator preamble');
-  assert(vendorPage.includes('thirty percent (30%)') && vendorPage.includes('Pinellas County, Florida') && vendorPage.includes('Matthew Morrow, Member') && vendorPage.includes('Adam Vanderloop, Member'), 'vendor agreement wording changed');
-  assert(vendorPage.includes('Company / Social Media Brand: Urban Florida Fishing (@urbanfloridafishing)') && vendorPage.includes('Phone: 561-757-9954'), 'vendor signature block missing creator details');
-  assert(vendorPage.includes('Creator initials:'), 'vendor agreement missing the initials lines');
-  assert(vendorPage.indexOf('Page 1 of 3') < vendorPage.indexOf('directly, Creator shall pay'), 'page 1 initials were not placed at the first page break');
-  assert(vendorPage.indexOf('Page 2 of 3') < vendorPage.indexOf('indemnify the other'), 'page 2 initials were not placed at the second page break');
-  assert(vendorPage.includes('aria-label="Initial here, page 1"') && vendorPage.includes('aria-label="Sign here, creator"'), 'creator signing page missing yellow initial or sign tags');
-  assert(vendorPage.includes('SouthBridge initials:') && vendorPage.includes('aria-label="Initial here, page 1, Matthew Morrow, waiting"'), 'creator signing page missing SouthBridge initials spots');
-  assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('0 of 4 required') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step, required counter, or disabled Sign button');
+  assert(vendorPage.includes('Vendor Creator Agreement') || vendorPage.includes('VENDOR CREATOR AGREEMENT'), 'vendor signing page missing the agreement title');
+  assert(vendorPage.includes('Page 1 of') && vendorPage.includes('MM') && vendorPage.includes('AV'), 'vendor signing page missing page labels or recipient initials');
+  assert(vendorPage.includes('data-agr-doc') && vendorPage.includes('data-field-type="signature"') && vendorPage.includes('data-field-type="initials"'), 'creator signing page missing document fields');
+  assert(vendorPage.includes('Adopt your signature') && vendorPage.includes('id="agr-finish"') && vendorPage.includes('disabled'), 'creator signing page missing the adopt step or disabled Sign button');
   assert(vendorPage.includes('header-cta') && vendorPage.includes('id="agr-signing"') && vendorPage.includes('Saving your signed agreement'), 'creator signing page missing yellow actions or Signing progress');
   const mattPage = await (await fetch(base3 + '/agreement/' + mattToken[1])).text();
-  assert(mattPage.includes('aria-label="Sign here, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, Matthew Morrow"') && mattPage.includes('aria-label="Initial here, page 1, waiting"'), 'Matt countersign page did not show his sign and initial tags and grey creator initials');
-  assert(!mattPage.includes('aria-label="Sign here, creator"'), 'Matt countersign page showed the creator sign tag as his action');
+  assert(mattPage.includes('data-agr-doc') && mattPage.includes('data-field-type="signature"') && mattPage.includes('Matthew Morrow'), 'Matt countersign page missing his document fields');
   assert(mattPage.includes('header-cta') && mattPage.includes('id="agr-signing"') && mattPage.includes('id="agr-adopt-btn"'), 'Matt countersign page missing yellow actions or Signing progress');
   assert(!vendorPage.includes('Continue to payment'), 'unsigned vendor page offered payment');
   const vendorMissingSpots = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
@@ -686,7 +957,7 @@ async function signStripe(secret, payload) {
   const vendorSigned = await fetch(base3 + '/agreement/' + vendorToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Will Worthington', 'init1,init2,init3,sign', 'WW'),
+    body: await fieldSignBody(base3, vendorToken[1], 'Will Worthington', 'WW'),
     redirect: 'manual',
   });
   assert(vendorSigned.status === 303 && String(vendorSigned.headers.get('location') || '') === '/agreement/' + vendorToken[1], 'vendor sign did not skip the payment step: ' + vendorSigned.headers.get('location'));
@@ -695,13 +966,10 @@ async function signStripe(secret, payload) {
   assert(vendorPartial.initials_json && vendorPartial.initials_json.includes('"WW"') && vendorPartial.initials_json.includes('"at"'), 'creator initials were not stored with the signature');
   const partialPage = await (await fetch(base3 + '/agreement/' + vendorToken[1])).text();
   assert(partialPage.includes('fully executed when the creator, Matthew Morrow, and Adam Vanderloop have all signed'), 'partial vendor page missing the countersign note');
-  assert(partialPage.includes('By: Will Worthington') || partialPage.includes('Signature: Will Worthington'), 'creator signature was not filled into the agreement');
-  assert(partialPage.includes('Creator initials: WW'), 'creator initials were not rendered back into the agreement');
-  assert(partialPage.includes('data:image/png;base64,'), 'creator signature or initials image was not rendered back into the agreement');
   const adamSigned = await fetch(base3 + '/agreement/' + adamToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Adam Vanderloop', 'ainit1,ainit2,ainit3,sign', 'AV'),
+    body: await fieldSignBody(base3, adamToken[1], 'Adam Vanderloop', 'AV'),
     redirect: 'manual',
   });
   assert(adamSigned.status === 303, 'Adam countersign failed');
@@ -710,7 +978,7 @@ async function signStripe(secret, payload) {
   const mattSigned = await fetch(base3 + '/agreement/' + mattToken[1] + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base3 },
-    body: signBody('Matthew Morrow', 'minit1,minit2,minit3,sign', 'MM'),
+    body: await fieldSignBody(base3, mattToken[1], 'Matthew Morrow', 'MM'),
     redirect: 'manual',
   });
   assert(mattSigned.status === 303, 'Matt countersign failed');
@@ -724,6 +992,7 @@ async function signStripe(secret, payload) {
   const vendorPdf = db3.prepare('SELECT body FROM agreement_files WHERE key = ?').get(vendorAfter.pdf_key);
   const vendorPdfText = Buffer.from(vendorPdf && vendorPdf.body || []).toString('latin1');
   assert(vendorPdfText.includes('%PDF') && vendorPdfText.includes('/Subtype /Image'), 'final vendor PDF missing embedded signature or initials images');
+  assertPdfStructure(vendorPdf && vendorPdf.body, 'vendor agreement PDF');
   const vendorComm = db3.prepare('SELECT id FROM agreement_commissions WHERE deal_id = ?').get(vendorDeal.id);
   assert(!vendorComm, 'vendor agreement created a plan commission');
   const vendorSignedList = await (await fetch(base3 + '/admin/sales', { headers: { cookie: ownerCookie3 } })).text();
@@ -820,12 +1089,18 @@ async function signStripe(secret, payload) {
   const signed4 = await fetch(base4 + '/agreement/' + token4 + '/sign', {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base4 },
-    body: signBody('Avery Cole', 'init1,sign', 'AC'),
+    body: await fieldSignBody(base4, token4, 'Avery Cole', 'AC'),
     redirect: 'manual',
   });
   assert(signed4.status === 303, 'sign after copied link failed');
   assert(emails4.some((m) => m.to === 'matt@sbridgemedia.com'), 'owner signed copy did not use the restricted EMAIL binding');
+  const ownerSigned4 = emails4.find((m) => m.to === 'matt@sbridgemedia.com' && m.attachments && m.attachments[0]);
+  assert(ownerSigned4, 'owner signed copy missing the PDF attachment');
+  assertBindingPdf(ownerSigned4, 'restricted EMAIL binding');
   assert(resendCalls.length >= 2, 'signed customer copy did not use Resend');
+  const signedResend = JSON.parse(resendCalls[resendCalls.length - 1].opts.body);
+  assert(signedResend.attachments && signedResend.attachments[0], 'Resend signed copy missing the PDF attachment');
+  assertBase64Pdf(signedResend.attachments[0].content, 'Resend');
 
   const db5 = new Database(':memory:');
   db5.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
@@ -879,7 +1154,9 @@ async function signStripe(secret, payload) {
     redirect: 'manual',
   });
   assert(send5.status === 303, 'failed mail should still save the deal');
-  assert(decodeURIComponent(send5.headers.get('location') || '').includes('Copy the signing link'), 'saved send did not tell the sender to copy the signing link');
+  const failLocation = decodeURIComponent(send5.headers.get('location') || '');
+  assert(failLocation.includes('Copy the signing link'), 'saved send did not tell the sender to copy the signing link');
+  assert(failLocation.includes('was NOT sent') && failLocation.includes('nomail@example.com'), 'failed email was not reported to the sender: ' + failLocation);
   const deal5 = db5.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('nomail@example.com');
   assert(deal5, 'deal was not saved after mail failure');
   const failPage = await (await fetch(base5 + '/admin/deals/' + deal5.id, { headers: { cookie: cookie5 } })).text();
@@ -992,6 +1269,193 @@ async function signStripe(secret, payload) {
   boom = false;
   server6.close();
 
+  const db7 = new Database(':memory:');
+  db7.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db7.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db7.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const postmarkCalls = [];
+  const env7 = {
+    DB: d1(db7),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    EMAIL: {
+      async send() {
+        const err = new Error('destination address not allowed');
+        err.code = 'E_RECIPIENT_NOT_ALLOWED';
+        throw err;
+      },
+    },
+    POSTMARK_SERVER_TOKEN: 'pm_test_mock',
+    MAIL_FETCH: async (url, opts) => {
+      postmarkCalls.push({ url, opts });
+      return { ok: true, status: 200, json: async () => ({ ErrorCode: 0, MessageID: 'pm_msg_1' }) };
+    },
+  };
+  const W7 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?postmark=' + Date.now())).default;
+  let port7 = 0;
+  const server7 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.17' };
+    const pending7 = [];
+    const r = await W7.fetch(new Request('http://127.0.0.1:' + port7 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env7, { waitUntil(p) { pending7.push(Promise.resolve(p)); } });
+    await Promise.all(pending7);
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server7.listen(0, '127.0.0.1', resolve));
+  port7 = server7.address().port;
+  const base7 = 'http://127.0.0.1:' + port7;
+  const login7 = await fetch(base7 + '/admin/login', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7 },
+    body: 'email=matt%40sbridgemedia.com&password=local-test-password',
+    redirect: 'manual',
+  });
+  const cookie7 = (login7.headers.getSetCookie ? login7.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const quoteSend = await fetch(base7 + '/admin/deals/new', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7, cookie: cookie7 },
+    body: 'customer_name=Quote+Client&business_name=Quote+Co&customer_email=quote%40example.com&plan_key=base',
+    redirect: 'manual',
+  });
+  assert(quoteSend.status === 303, 'smart quote agreement send failed: ' + quoteSend.status);
+  const quoteDeal = db7.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('quote@example.com');
+  assert(quoteDeal, 'smart quote deal was not saved');
+  db7.prepare(`UPDATE agreement_templates SET body = replace(body, '2. Plan selected', '2. Plan selected' || char(10) || 'Client note: “smart quotes” — dash • bullet ✓ check.') WHERE slug = 'website-plan'`).run();
+  const quoteDetail = await (await fetch(base7 + '/admin/deals/' + quoteDeal.id, { headers: { cookie: cookie7 } })).text();
+  const quoteToken = (quoteDetail.match(/\/agreement\/([a-f0-9]{64})/) || [])[1];
+  assert(quoteToken, 'smart quote signing link missing');
+  const quotePage = await (await fetch(base7 + '/agreement/' + quoteToken)).text();
+  assert(quotePage.includes('data-agr-doc'), 'signing page missing the document pages');
+  const quoteSigned = await fetch(base7 + '/agreement/' + quoteToken + '/sign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base7 },
+    body: await fieldSignBody(base7, quoteToken, 'Quote Client', 'QC'),
+    redirect: 'manual',
+  });
+  assert(quoteSigned.status === 303, 'smart quote sign failed: ' + quoteSigned.status);
+  const quoteAfter = db7.prepare('SELECT rendered_html, pdf_key, doc_snapshot_json FROM agreement_deals WHERE id = ?').get(quoteDeal.id);
+  assert(quoteAfter && quoteAfter.pdf_key && quoteAfter.doc_snapshot_json, 'document agreement was not frozen into a PDF snapshot');
+  const quotePdf = db7.prepare('SELECT body FROM agreement_files WHERE key = ?').get(quoteAfter.pdf_key);
+  assertPdfStructure(quotePdf && quotePdf.body, 'smart quote PDF');
+  const quotePdfText = pdfInflatedText(quotePdf && quotePdf.body).replace(/<([0-9A-Fa-f]+)>/g, (_, hex) => Buffer.from(hex, 'hex').toString('latin1'));
+  assert(quotePdfText.includes('Certificate of completion') && quotePdfText.includes('SHA-256 of the signed document'), 'signed PDF missing the certificate page');
+  assert(postmarkCalls.length >= 1, 'Postmark was not used after the EMAIL binding rejected the customer');
+  const postmarkBody = JSON.parse(postmarkCalls[postmarkCalls.length - 1].opts.body);
+  assert(postmarkBody.Attachments && postmarkBody.Attachments[0], 'Postmark signed copy missing the PDF attachment');
+  assertBase64Pdf(postmarkBody.Attachments[0].Content, 'Postmark');
+  server7.close();
+
+  const db8 = new Database(':memory:');
+  db8.exec(fs.readFileSync(path.join(ROOT, 'cf/crm-schema.sql'), 'utf8'));
+  db8.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+  db8.exec(`CREATE TABLE IF NOT EXISTS admin_login_fails (id INTEGER PRIMARY KEY AUTOINCREMENT, ip TEXT, at INTEGER);`);
+  const connectCalls = [];
+  let transfersActive = false;
+  let availableCents = 1000;
+  const env8 = {
+    DB: d1(db8),
+    SITE: { async getWithMetadata() { return { value: null }; } },
+    ADMIN_EMAIL: 'matt@sbridgemedia.com',
+    ADMIN_PASS_HASH: hash('local-test-password'),
+    SESSION_SECRET: 'local-session-secret-for-tests',
+    STRIPE_SECRET_KEY: 'sk_test_mock',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_mock',
+    STRIPE_WEBHOOK_SECRET: 'whsec_test_mock',
+    EMAIL: { async send() { return { messageId: 'msg_connect' }; } },
+    STRIPE_FETCH: async (url, opts) => {
+      connectCalls.push({ url: String(url), opts });
+      const u = String(url);
+      if (u.includes('/v2/core/accounts') && opts.method === 'POST' && !u.includes('account_links')) {
+        const body = JSON.parse(String(opts.body || '{}'));
+        assert(body.dashboard === 'express' && body.configuration.recipient.capabilities.stripe_balance.stripe_transfers.requested === true, 'Connect account was not created as an Express recipient');
+        assert(!body.configuration.merchant, 'Connect account requested card payments');
+        return { ok: true, json: async () => ({ id: 'acct_rep_1', configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'pending' } } } } } }) };
+      }
+      if (u.includes('/v2/core/account_links')) {
+        return { ok: true, json: async () => ({ url: 'https://connect.stripe.com/setup/e/acct_rep_1/test' }) };
+      }
+      if (u.includes('/v2/core/accounts/acct_rep_1')) {
+        return { ok: true, json: async () => ({ id: 'acct_rep_1', configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: transfersActive ? 'active' : 'pending' } } } } } }) };
+      }
+      if (u.endsWith('/login_links')) return { ok: true, json: async () => ({ url: 'https://connect.stripe.com/express/acct_rep_1/test' }) };
+      if (u.endsWith('/balance')) return { ok: true, json: async () => ({ available: [{ amount: availableCents, currency: 'usd' }] }) };
+      if (u.endsWith('/transfers')) {
+        const body = String(opts.body || '');
+        assert(String(opts.headers['Idempotency-Key'] || opts.headers['idempotency-key'] || '') === 'commission-pay-1', 'transfer missing the commission idempotency key');
+        assert(body.includes('metadata%5Bcommission_id%5D=1') && body.includes('metadata%5Bdeal_id%5D=' + globalThis.__dealConnectId), 'transfer missing commission metadata');
+        return { ok: true, json: async () => ({ id: 'tr_test_1' }) };
+      }
+      return { ok: false, json: async () => ({ error: { message: 'unexpected ' + u } }) };
+    },
+  };
+  const W8 = (await import(path.join(ROOT, 'cf/worker.mjs') + '?connect=' + Date.now())).default;
+  let port8 = 0;
+  const server8 = http.createServer(async (req, res) => {
+    const chunks = [];
+    for await (const c of req) chunks.push(c);
+    const headers = { ...req.headers, 'cf-connecting-ip': '203.0.113.18' };
+    const r = await W8.fetch(new Request('http://127.0.0.1:' + port8 + req.url, {
+      method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual',
+    }), env8, { waitUntil() {} });
+    const h = {}; r.headers.forEach((v, k) => { if (k !== 'set-cookie') h[k] = v; });
+    const cookies = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
+    if (cookies.length) h['set-cookie'] = cookies;
+    res.writeHead(r.status, h);
+    res.end(Buffer.from(await r.arrayBuffer()));
+  });
+  await new Promise((resolve) => server8.listen(0, '127.0.0.1', resolve));
+  port8 = server8.address().port;
+  const base8 = 'http://127.0.0.1:' + port8;
+  const cookie8 = (res) => (res.headers.getSetCookie ? res.headers.getSetCookie() : []).map((c) => c.split(';')[0]).filter((c) => c.includes('__Host-mm_admin')).join('; ');
+  const ownerLogin8 = await fetch(base8 + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'email=matt%40sbridgemedia.com&password=local-test-password', redirect: 'manual' });
+  const ownerCookie8 = cookie8(ownerLogin8);
+  const madeRep = await fetch(base8 + '/admin/users', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'email=riley.rep%40example.com', redirect: 'manual' });
+  const setupToken = decodeURIComponent(String(madeRep.headers.get('location') || '').match(/issued=([^&]+)/)[1]);
+  await fetch(base8 + '/admin/setup-account', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'token=' + encodeURIComponent(setupToken) + '&password=rep-password-1&confirm=rep-password-1', redirect: 'manual' });
+  await fetch(base8 + '/admin/users/permissions', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'email=riley.rep%40example.com&perm=agreements', redirect: 'manual' });
+  const repLogin8 = await fetch(base8 + '/admin/login', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8 }, body: 'email=riley.rep%40example.com&password=rep-password-1', redirect: 'manual' });
+  const repCookie8 = cookie8(repLogin8);
+  const repHome8 = await (await fetch(base8 + '/admin/deals', { headers: { cookie: repCookie8 } })).text();
+  assert(repHome8.includes('Set up payouts') && repHome8.includes('Not set up'), 'rep screen missing payout setup');
+  const setupPay = await fetch(base8 + '/admin/payouts/setup', { method: 'POST', headers: { origin: base8, cookie: repCookie8 }, redirect: 'manual' });
+  const setupPayText = await setupPay.text();
+  assert(setupPay.status === 303 && String(setupPay.headers.get('location') || '').includes('connect.stripe.com/setup'), 'payout setup did not redirect to Stripe onboarding: ' + setupPay.status + ' ' + setupPay.headers.get('location') + ' ' + setupPayText.slice(0, 180) + ' cookie=' + repCookie8.slice(0, 20));
+  db8.prepare(`INSERT INTO agreement_deals (public_id, customer_name, business_name, customer_email, plan_key, setup_cents, monthly_cents, commission_cents, status, rep_email, token_hash, token_expires_at, created_at, updated_at) VALUES ('dconnect', 'Pay Client', 'Pay Co', 'pay@example.com', 'base', 0, 0, 30000, 'active', 'riley.rep@example.com', 'hash-connect', '2099-01-01T00:00:00.000Z', datetime('now'), datetime('now'))`).run();
+  const dealConnect = db8.prepare('SELECT id FROM agreement_deals WHERE public_id = ?').get('dconnect');
+  globalThis.__dealConnectId = dealConnect.id;
+  db8.prepare(`INSERT INTO agreement_commissions (id, deal_id, rep_email, amount_cents, status, owed_at, created_at) VALUES (1, ?, 'riley.rep@example.com', 30000, 'owed', datetime('now'), datetime('now'))`).run(dealConnect.id);
+  const commissionsBefore = await (await fetch(base8 + '/admin/commissions', { headers: { cookie: ownerCookie8 } })).text();
+  assert(commissionsBefore.includes('Pay via Stripe') && commissionsBefore.includes('disabled'), 'Pay via Stripe was enabled before the rep account was ready');
+  const repPay = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: repCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(repPay.status === 403, 'a sales representative was allowed to pay a commission');
+  transfersActive = true;
+  const repReady = await (await fetch(base8 + '/admin/deals', { headers: { cookie: repCookie8 } })).text();
+  assert(repReady.includes('Ready') && repReady.includes('Open Stripe Express dashboard'), 'rep screen did not refresh to Ready');
+  availableCents = 1000;
+  const lowBalance = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(String(lowBalance.headers.get('location') || '').includes('Available%20Stripe%20balance%20is%20%2410.00'), 'low balance error did not name the available Stripe balance');
+  availableCents = 50000;
+  const paid8 = await fetch(base8 + '/admin/commissions/stripe-pay', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', origin: base8, cookie: ownerCookie8 }, body: 'id=1', redirect: 'manual' });
+  assert(paid8.status === 303 && String(paid8.headers.get('location') || '').includes('Commission%20paid%20via%20Stripe'), 'Stripe commission payment failed');
+  const paidRow = db8.prepare('SELECT status, stripe_transfer_id FROM agreement_commissions WHERE id = 1').get();
+  assert(paidRow && paidRow.status === 'paid' && paidRow.stripe_transfer_id === 'tr_test_1', 'commission was not marked paid with the transfer id');
+  const reversedPayload = JSON.stringify({ id: 'evt_transfer_reversed', type: 'transfer.reversed', data: { object: { id: 'tr_test_1' } } });
+  const reversed = await fetch(base8 + '/api/stripe/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'stripe-signature': await signStripe(env8.STRIPE_WEBHOOK_SECRET, reversedPayload) }, body: reversedPayload });
+  assert(reversed.status === 200, 'transfer.reversed webhook failed');
+  const reversedRow = db8.prepare('SELECT status, stripe_transfer_id FROM agreement_commissions WHERE id = 1').get();
+  assert(reversedRow && reversedRow.status === 'owed' && !reversedRow.stripe_transfer_id, 'reversed transfer did not return the commission to owed');
+  server8.close();
+
+  require('child_process').execSync('node scripts/agreements-script-check.js', { cwd: ROOT, stdio: 'inherit' });
   console.log('agreements-check passed');
 })().catch((err) => {
   console.error(err);

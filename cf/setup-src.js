@@ -252,6 +252,26 @@ const SETUP_SECTIONS = [
     steps: [
       {
         n: 19,
+        title: 'Upload agreement PDFs and place fields',
+        task: ['Sign in as the owner and open Document templates. Upload the original PDF for the Vendor Creator Agreement or a website plan, then place signature, initials, date, name, text, and checkbox fields. Use Cover underlying text when a printed name should be replaced by a merge value. A website plan with no uploaded PDF uses a generated base document. Deals already sent keep the earlier signing page.'],
+        why: 'The signed PDF should stay the original document, with fields stamped at the placed coordinates.',
+        needs: 'Owner sign-in and the original PDF. Do not commit a real agreement PDF to the public repository.',
+        statuses: [{ tone: 'pending', text: 'The template upload and field editor are in this source and have not been deployed.' }],
+        check: 'After an approved deploy, upload a synthetic PDF, place fields, and confirm the signing page shows the page images.',
+        refs: [{ label: 'Document templates', href: '/admin/agreements/documents' }],
+      },
+      {
+        n: 20,
+        title: 'Set up Stripe Connect commission payouts',
+        task: ['Activate Connect, complete the platform profile and branding, and add account.updated, transfer.created, and transfer.reversed to the Stripe webhook. Representatives use Set up payouts. The owner uses Pay via Stripe for an owed commission. Keep manual mark paid for Zelle or ACH. Review Connect 1099 tax reporting with a tax advisor.'],
+        why: 'Commission payouts need a connected account and a webhook that records transfer status.',
+        needs: 'Connect on the SouthBridge Stripe account and the Stripe Worker secrets.',
+        statuses: [{ tone: 'pending', text: 'Connect payouts are in this source and have not been deployed.' }],
+        check: 'After an approved deploy, confirm a representative can start onboarding and the owner can pay a ready commission in test mode.',
+        refs: [{ label: 'Commissions', href: '/admin/commissions' }],
+      },
+      {
+        n: 21,
         title: 'Backups, monitoring, and launch approval',
         task: ['Keep private source backups, D1 exports, a restore drill, a DNS inventory, uptime and error checks, and a rollback plan. Preserve live override records when planning recovery. No complete backup routine or restore drill is evidenced here.'],
         why: 'The site is not operationally ready only because the home page loads.',
@@ -261,7 +281,7 @@ const SETUP_SECTIONS = [
         refs: [{ label: 'D1 recovery', href: 'https://developers.cloudflare.com/d1/reference/time-travel/' }, { label: 'Workers observability', href: 'https://developers.cloudflare.com/workers/observability/' }],
       },
       {
-        n: 20,
+        n: 22,
         title: 'Maintain ownership, renewals, and costs',
         task: ['On an agreed cadence, review domain and mailbox renewals, provider usage, API spending, permissions, security updates, dependency and build checks, backups, content, and broken links. This page does not create a recurring job.'],
         why: 'Cost and security follow continued use and provider settings. A one-time estimate is not a billing inventory.',

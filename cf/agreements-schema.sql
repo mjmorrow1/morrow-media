@@ -144,3 +144,74 @@ CREATE TABLE IF NOT EXISTS agreement_stripe_events (
   type TEXT,
   at TEXT
 );
+
+CREATE TABLE IF NOT EXISTS agreement_doc_templates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  pdf_key TEXT NOT NULL,
+  page_count INTEGER NOT NULL,
+  version INTEGER NOT NULL DEFAULT 1,
+  active INTEGER NOT NULL DEFAULT 1,
+  source TEXT NOT NULL DEFAULT 'upload',
+  created_by TEXT,
+  created_at TEXT,
+  updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS agreement_doc_templates_kind ON agreement_doc_templates (kind, active, version);
+
+CREATE TABLE IF NOT EXISTS agreement_template_fields (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  template_id INTEGER NOT NULL,
+  page INTEGER NOT NULL,
+  field_type TEXT NOT NULL,
+  role TEXT NOT NULL,
+  required INTEGER NOT NULL DEFAULT 1,
+  merge_var TEXT,
+  cover_text INTEGER NOT NULL DEFAULT 0,
+  x REAL NOT NULL,
+  y REAL NOT NULL,
+  w REAL NOT NULL,
+  h REAL NOT NULL,
+  label TEXT,
+  created_at TEXT
+);
+CREATE INDEX IF NOT EXISTS agreement_template_fields_tpl ON agreement_template_fields (template_id, page);
+
+-- Apply once on an existing database. Skip a statement if that column already exists.
+-- The Worker also adds these columns on the first agreements request.
+ALTER TABLE agreement_deals ADD COLUMN doc_template_id INTEGER;
+ALTER TABLE agreement_deals ADD COLUMN doc_snapshot_json TEXT;
+ALTER TABLE agreement_deals ADD COLUMN field_values_json TEXT;
+
+-- Stripe Connect payout accounts for sales reps. Apply once.
+CREATE TABLE IF NOT EXISTS admin_users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  email TEXT NOT NULL UNIQUE,
+  pass_hash TEXT,
+  disabled INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT,
+  updated_at TEXT
+);
+ALTER TABLE admin_users ADD COLUMN stripe_connect_account_id TEXT;
+ALTER TABLE admin_users ADD COLUMN stripe_payout_status TEXT;
+ALTER TABLE agreement_commissions ADD COLUMN stripe_transfer_id TEXT;
+
+ALTER TABLE agreement_doc_templates ADD COLUMN require_approval INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE agreement_doc_templates ADD COLUMN roles_json TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN access TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN placeholder TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN date_format TEXT;
+ALTER TABLE agreement_template_fields ADD COLUMN autofill_signed INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_template_fields ADD COLUMN field_key TEXT;
+ALTER TABLE agreement_deals ADD COLUMN approval_status TEXT;
+ALTER TABLE agreement_deals ADD COLUMN approval_note TEXT;
+ALTER TABLE agreement_deals ADD COLUMN email_subject TEXT;
+ALTER TABLE agreement_deals ADD COLUMN email_message TEXT;
+ALTER TABLE agreement_deals ADD COLUMN allow_download INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_deals ADD COLUMN email_pdf_on_complete INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE agreement_deals ADD COLUMN document_type TEXT;
+ALTER TABLE agreement_deals ADD COLUMN counterparty_name TEXT;
+ALTER TABLE agreement_deals ADD COLUMN agreement_date TEXT;
+ALTER TABLE agreement_deals ADD COLUMN expiration_date TEXT;
+ALTER TABLE agreement_deals ADD COLUMN variables_json TEXT;

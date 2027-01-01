@@ -10,7 +10,13 @@ if (fs.existsSync(envFile)) for (const l of fs.readFileSync(envFile, 'utf8').spl
 const db = new Database(process.env.DB || path.join(ROOT, 'data/worker-dev.sqlite'));
 const liveSchema = path.join(ROOT, 'cf/live-schema.sql');
 db.exec(fs.readFileSync(fs.existsSync(liveSchema) ? liveSchema : path.join(ROOT, 'cf/schema.sql'), 'utf8'));
-if (fs.existsSync(path.join(ROOT, 'cf/agreements-schema.sql'))) db.exec(fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8'));
+if (fs.existsSync(path.join(ROOT, 'cf/agreements-schema.sql'))) {
+  for (const stmt of fs.readFileSync(path.join(ROOT, 'cf/agreements-schema.sql'), 'utf8').split(';')) {
+    const sql = stmt.trim();
+    if (!sql) continue;
+    try { db.exec(sql); } catch (err) { if (!/duplicate column/i.test(String(err && err.message || err))) throw err; }
+  }
+}
 // Minimal D1 API: prepare().bind().all/first/run, batch()
 const stmt = (sql, args = []) => ({ sql, args, bind: (...a) => stmt(sql, a),
   async all() { const s = db.prepare(sql); return { results: s.reader ? s.all(...args) : (s.run(...args), []) }; },

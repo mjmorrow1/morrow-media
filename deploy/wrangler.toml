@@ -1,0 +1,40 @@
+name = "morrow-media"
+main = "repo/cf/worker.mjs"
+account_id = "a06ee855fe7aeffbd28053e7b05a3e7f"
+compatibility_date = "2025-09-01"
+workers_dev = false
+preview_urls = false
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
+
+[observability.traces]
+enabled = false
+persist = true
+head_sampling_rate = 1
+
+[[kv_namespaces]]
+binding = "SITE"
+id = "ad8b4e83b63b4540a64f72d50dc73f7b"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "morrow-media-crm"
+database_id = "a9500a4a-00ac-4370-94a3-6ac6eb9181fd"
+
+[[send_email]]
+name = "EMAIL"
+
+[[r2_buckets]]
+binding = "AGREEMENTS"
+bucket_name = "southbridge-agreements"
+
+[triggers]
+crons = ["0 13 * * *", "30 13 * * *", "*/5 * * * *"]
