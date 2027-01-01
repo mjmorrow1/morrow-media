@@ -84,6 +84,22 @@ function parseColor(value) {
     try { new Function(src); } catch (err) { throw new Error('sales page script failed to parse: ' + err.message); }
   }
 
+  // The send form no longer offers a Variables section, on desktop or mobile.
+  for (const route of ['/admin/sales', '/admin/deals/new']) {
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      const res = await page.goto(BASE + route);
+      assert(res && res.status() === 200, route + ' did not load');
+      const html = await page.content();
+      for (const removed of ['Custom variable', 'Search variables', 'Tokens fill from this form.']) {
+        assert(!html.includes(removed), route + ' still contains removed variables control: ' + removed);
+      }
+      assert(await page.locator('#agr-vars-title, #agr-var-count, #agr-var-search, [name="custom_var_name"], [name="custom_var_value"]').count() === 0, route + ' still renders variables controls');
+      assert(await page.locator('form.agr-send #agr-delivery-title').count() === 1, route + ' is missing delivery settings');
+      assert(errors.length === 0, route + ' script error: ' + errors.join('; '));
+    }
+  }
+
   console.log('agreements-ui-check passed');
   await browser.close();
 })().catch((err) => {

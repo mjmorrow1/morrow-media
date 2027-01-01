@@ -354,7 +354,6 @@ body:has(.agr-admin),body:has(.agr-sign),body:has(.agr-recip){background:#F5F6F8
 .agr-stepper li.current .agr-step-mark{background:#F0D24A;border-color:#F0D24A;color:#101828}
 .agr-stepper li.current{color:#101828;font-weight:600}
 .agr-stepper li.done{color:#067647}
-.agr-var{margin-left:6px;color:#667085;font:500 14px/1.3 var(--sans)}
 .agr-skip{position:absolute;left:-999px}
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
 .agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -830,20 +829,6 @@ const AGR_JS = `
 })();
 
 (function(){
-  var varCount = document.getElementById('agr-var-count');
-  if (varCount) {
-    var form = varCount.closest('form');
-    function refreshVars(){
-      var names = ['customer_name', 'business_name', 'customer_email'];
-      var empty = names.filter(function(name){ var input = form && form.querySelector('[name="' + name + '"]'); return !input || !String(input.value || '').trim(); }).length;
-      varCount.textContent = String(empty);
-      var search = document.getElementById('agr-var-search');
-      var q = search ? String(search.value || '').toLowerCase() : '';
-      varCount.parentNode.querySelectorAll('.agr-var-row').forEach(function(row){ row.hidden = q && row.textContent.toLowerCase().indexOf(q) < 0; });
-    }
-    if (form) form.addEventListener('input', refreshVars);
-    refreshVars();
-  }
   document.querySelectorAll('[data-agr-approve]').forEach(function(btn){
     btn.addEventListener('click', function(){
       var dialog = document.getElementById('agr-approve-dialog');
@@ -1858,16 +1843,7 @@ function agrSendSummaryHtml() {
   </aside>`;
 }
 function agrSendExtrasHtml() {
-  return `<section class="agr-block" aria-labelledby="agr-vars-title">
-      <h2 id="agr-vars-title">Variables <span id="agr-var-count" class="agr-var">0</span></h2>
-      <p class="agr-section-desc">Tokens fill from this form. Unfilled tokens stay blank in the signed PDF.</p>
-      <div class="agr-block-body agr-form">
-      <label class="wide"><span>Search variables</span><input id="agr-var-search" type="search"></label>
-      <label><span>Custom variable name</span><input name="custom_var_name" maxlength="40"></label>
-      <label><span>Custom variable value</span><input name="custom_var_value" maxlength="160"></label>
-      </div>
-    </section>
-    <section class="agr-block" aria-labelledby="agr-delivery-title">
+  return `<section class="agr-block" aria-labelledby="agr-delivery-title">
       <h2 id="agr-delivery-title">Delivery</h2>
       <p class="agr-section-desc">Set the email, download, and expiration options for this send.</p>
       <div class="agr-block-body agr-form">

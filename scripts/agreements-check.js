@@ -384,7 +384,10 @@ function assertBase64Pdf(content, label) {
   assert(editorHtml.includes('agr-field-editor') && editorHtml.includes('Add initials to every page') && editorHtml.includes('Cover underlying text'), 'field editor missing placement controls');
   assert(editorHtml.includes('Show all') && editorHtml.includes('Assign to') && editorHtml.includes('Require approval') && editorHtml.includes('Field properties'), 'field editor missing the palette, role assignment, or properties panel');
   const sendPage = await (await fetch(base + '/admin/deals/new', { headers: { cookie } })).text();
-  assert(sendPage.includes('Add recipients') && sendPage.includes('Variables') && sendPage.includes('Email subject') && sendPage.includes('Allow downloading'), 'send page missing the workflow stepper, variables, or delivery settings');
+  assert(sendPage.includes('Add recipients') && sendPage.includes('Email subject') && sendPage.includes('Allow downloading'), 'send page missing the workflow stepper or delivery settings');
+  for (const removed of ['Custom variable', 'Search variables', 'Tokens fill from this form.', 'agr-vars-title', 'agr-var-count', 'custom_var_name', 'custom_var_value']) {
+    assert(!sendPage.includes(removed), 'send page still contains removed variables control: ' + removed);
+  }
   assertScriptsParse(sendPage, 'send page');
   assertScriptsParse(editorHtml, 'field editor');
   const savedFields = await fetch(base + '/admin/agreements/documents/' + templateId + '/fields', {
