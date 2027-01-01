@@ -358,6 +358,10 @@ body:has(.agr-admin),body:has(.agr-sign),body:has(.agr-recip){background:#F5F6F8
 .agr-skip:focus{left:12px;top:12px;background:#fff;padding:8px;z-index:5}
 .agr-focus .top a:focus-visible,.agr-focus .top button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .agr-copy{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 0}
+.agr-sender-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 8px}
+.agr-sender-mail.is-failed{border-color:#B42318}
+.agr-sender-status{min-height:1.2em;margin:8px 0 0;color:#067647;font-size:14px}
+@media (max-width:560px){.agr-sender-actions .agr-btn{flex:1 1 100%}}
 .agr-copy input{flex:1;min-width:16rem}
 .agr-linkrow{padding:12px 0;border-top:1px solid #E4E7EC}
 .agr-linkrow p{margin:0 0 6px}
@@ -1375,6 +1379,50 @@ const AGR_JS = `
   scan(document);
 })();
 
+
+(function(){
+  document.querySelectorAll('[data-agr-sender-mail]').forEach(function(a){
+    a.addEventListener('click', function(){
+      var id = a.getAttribute('data-agr-sender-mail');
+      var via = a.getAttribute('data-agr-sender-via') || 'gmail';
+      try {
+        var data = new URLSearchParams();
+        data.set('via', via);
+        if (navigator.sendBeacon) navigator.sendBeacon('/admin/deals/' + id + '/sender-email', data);
+        else fetch('/admin/deals/' + id + '/sender-email', { method: 'POST', body: data, credentials: 'same-origin', keepalive: true });
+      } catch (e) {}
+    });
+  });
+  function agrCopyText(text){
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text);
+    return new Promise(function(resolve, reject){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      ok ? resolve() : reject(new Error('copy failed'));
+    });
+  }
+  document.querySelectorAll('[data-agr-copy-link]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var input = document.getElementById(btn.getAttribute('data-agr-copy-link'));
+      var panel = btn.closest('.agr-sender-mail');
+      var status = panel && panel.querySelector('.agr-sender-status');
+      if (!input) return;
+      agrCopyText(input.value).then(function(){
+        btn.textContent = 'Copied';
+        if (status) status.textContent = 'Signing link copied.';
+      }).catch(function(){
+        input.focus(); input.select();
+        if (status) status.textContent = 'Press Ctrl+C or Command+C to copy the selected link.';
+      }).then(function(){
+        setTimeout(function(){ btn.textContent = 'Copy signing link'; if (status && status.textContent === 'Signing link copied.') status.textContent = ''; }, 2200);
+      });
+    });
+  });
+})();
 `;
 
 function agrNow() { return new Date().toISOString(); }
@@ -2451,6 +2499,49 @@ async function agrDealSignLink(env, deal, origin) {
   if (!token) return '';
   return String(origin || '').replace(/\/$/, '') + '/agreement/' + token;
 }
+async function agrRepDisplayName(env, email) {
+  const addr = String(email || '').trim().toLowerCase();
+  if (!addr) return 'SouthBridge Media';
+  if (addr === agrOwnerEmail(env)) return 'Matt Morrow';
+  try {
+    const row = await env.DB.prepare('SELECT name FROM admin_users WHERE lower(email) = ?').bind(addr).first();
+    if (row && String(row.name || '').trim()) return String(row.name).trim();
+  } catch (_) {}
+  const local = addr.split('@')[0].replace(/[._-]+/g, ' ').trim();
+  return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : 'SouthBridge Media';
+}
+function agrSenderMailLinks(deal, link, repName) {
+  const to = String(deal.customer_email || '').trim();
+  const first = String(deal.customer_name || '').trim().split(/\s+/)[0] || 'there';
+  const subject = String(deal.email_subject || '').trim() || 'Please review and sign your SouthBridge Media agreement';
+  const body = 'Hello ' + first + ',\n\nYour SouthBridge Media agreement is ready to review and sign:\n' + link + '\n\nBest,\n' + repName;
+  const q = 'to=' + encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  return {
+    subject,
+    gmail: 'https://mail.google.com/mail/?view=cm&fs=1&' + q,
+    mailto: 'mailto:' + encodeURIComponent(to) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body),
+  };
+}
+async function agrSenderMailHtml(env, deal, origin, opts) {
+  if (!deal || deal.status === 'void' || deal.status === 'pending_approval' || deal.status === 'rejected') return '';
+  const link = await agrDealSignLink(env, deal, origin);
+  if (!link) return '';
+  const failed = !!(opts && opts.failed);
+  const heading = (opts && opts.heading) || 'Send from your email';
+  const repName = await agrRepDisplayName(env, deal.rep_email);
+  const m = agrSenderMailLinks(deal, link, repName);
+  const id = Number(deal.id);
+  const inputId = 'sender-link-' + id;
+  return '<section class="agr-block agr-sender-mail' + (failed ? ' is-failed' : '') + '" data-agr-sender-panel="' + id + '" aria-labelledby="agr-sender-title-' + id + '">\n    <h2 id="agr-sender-title-' + id + '">' + agrEsc(heading) + '</h2>\n    <p class="agr-section-desc">' + (failed ? 'The site email was not delivered. Send the signing link from your own email, or copy it and share it directly.' : 'Send the signing link to ' + agrEsc(deal.customer_email) + ' from your own email, or copy it to share it yourself.') + '</p>\n    <div class="agr-block-body">\n      <div class="agr-sender-actions">\n        <a class="agr-btn" href="' + agrEsc(m.gmail) + '" target="_blank" rel="noopener noreferrer" data-agr-sender-mail="' + id + '" data-agr-sender-via="gmail">Send from my email</a>\n        <button class="agr-btn sec" type="button" data-agr-copy-link="' + inputId + '">Copy signing link</button>\n        <a class="agr-btn sec" href="' + agrEsc(m.mailto) + '" data-agr-sender-mail="' + id + '" data-agr-sender-via="mailto">Open in mail app</a>\n      </div>\n      <div class="agr-copy"><input id="' + inputId + '" readonly value="' + agrEsc(link) + '" aria-label="Signing link for ' + agrEsc(deal.customer_name || deal.customer_email) + '"></div>\n      <p class="agr-sender-status" role="status" aria-live="polite"></p>\n    </div>\n  </section>';
+}
+async function agrPostSendPanel(env, who, sentId, origin) {
+  const id = Number(sentId || 0);
+  if (!id) return '';
+  const deal = await agrDealById(env, id);
+  if (!agrCanSeeDeal(who, env, deal)) return '';
+  const failed = !!(await env.DB.prepare("SELECT id FROM agreement_events WHERE deal_id = ? AND kind = 'email_failed' LIMIT 1").bind(id).first());
+  return agrSenderMailHtml(env, deal, origin, { failed, heading: failed ? 'Send this agreement from your email' : 'Agreement saved. Send it from your email' });
+}
 function agrCopyLinkHtml(id, link, label) {
   if (!link) return '';
   const inputId = 'sign-link-' + id;
@@ -2941,7 +3032,8 @@ async function agrRepHome(env, who, msg, origin, requestedTab, opts) {
   const isPasswordTab = agrSalesTab(requestedTab, true) === 'password';
   const passwordPanel = (isPasswordTab && msg ? '<p class="msg" role="status">' + agrEsc(msg) + '</p>' : '') + passwordBody;
   if (isPasswordTab) return agrAdminShell('Change password', 'deals', '<div class="agr-rep agr-sales" id="agr-panel-password" data-password-view>' + passwordPanel + '</div>', '');
-  return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base, await agrPayoutPanel(env, who), agrTotalsTable(totals)), msg);
+  const sentPanel = await agrPostSendPanel(env, who, (opts && opts.sent) || 0, origin);
+  return agrAdminShell('Sales', ownOnly ? 'sales' : 'deals', sentPanel + agrSalesTabs('Sales', 'agr-rep', body, requestedTab, null, '', base, await agrPayoutPanel(env, who), agrTotalsTable(totals)), msg);
 }
 
 async function agreementsAdmin(req, env, url, p, who, ctx) {
@@ -2975,11 +3067,11 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
 
   if (p === '/admin/sales' && req.method === 'GET') {
     if (!owner) return new Response('Not allowed', { status: 403, headers: adminHeaders() });
-    return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '', { ownOnly: true, base: '/admin/sales' });
+    return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '', { ownOnly: true, base: '/admin/sales', sent: url.searchParams.get('sent') });
   }
 
   if (p === '/admin/deals' && req.method === 'GET') {
-    if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '');
+    if (!owner) return agrRepHome(env, who, msg, usersOrigin(url), url.searchParams.get('tab') || '', { sent: url.searchParams.get('sent') });
     const status = url.searchParams.get('status') || '';
     const rows = await agrAttachSignsList(env, await agrListDeals(env, who, status));
     const table = rows.length ? `<table class="agr-table agr-deals"><thead><tr><th>Customer</th><th>Plan</th><th>Status</th><th>Sales Representative</th><th>Updated</th></tr></thead><tbody>${rows.map((d) => { const statusText = agrIsVendor(d) ? agrSigningLabel(d) : (AGR_STATUS_LABEL[d.status] || d.status); const statusClass = d.status === 'void' ? 'void' : (d.status === 'signed' || d.status === 'paid' || d.status === 'active' || statusText === 'Signed' ? 'signed' : 'pending'); return `<tr><td data-label="Customer"><a href="/admin/deals/${d.id}">${agrEsc(d.customer_name)}</a><br>${agrEsc(d.business_name)}</td><td data-label="Plan">${agrEsc(agrTypeName(d))}</td><td data-label="Status"><span class="agr-status ${statusClass}">${agrEsc(statusText)}</span></td><td data-label="Sales Representative">${agrEsc(d.rep_email)}</td><td data-label="Updated">${agrEsc(fmtET(d.updated_at))}</td></tr>`; }).join('')}</tbody></table>` : `<p class="empty">No deals match this filter.</p>`;
@@ -3127,7 +3219,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const mailResult = await agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin);
     const note = agrMailFailureNote(mailResult, 'Agreement saved. Copy the signing link below if you need it.');
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
-    return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
+    return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) + '&sent=' + dealId } });
   }
 
   const approve = p.match(/^\/admin\/deals\/(\d+)\/(approve|reject)$/);
@@ -3168,6 +3260,16 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent('New signing link ready. Copy it and send it to the customer.') } });
   }
 
+  const senderMail = p.match(/^\/admin\/deals\/(\d+)\/sender-email$/);
+  if (senderMail && req.method === 'POST') {
+    const deal = await agrDealById(env, Number(senderMail[1]));
+    if (!agrCanSeeDeal(who, env, deal)) return new Response('Not found', { status: 404, headers: adminHeaders() });
+    const b = await readBody(req).catch(() => ({}));
+    const via = String((b && b.via) || '') === 'mailto' ? 'mail app' : 'Gmail';
+    await agrEvent(env, deal.id, 'sender_email', 'Signing link opened in sender' + String.fromCharCode(39) + 's email (' + via + ').', who.email);
+    return new Response(null, { status: 204, headers: adminHeaders() });
+  }
+
   const detail = p.match(/^\/admin\/deals\/(\d+)$/);
   if (detail && req.method === 'GET') {
     const deal = await agrDealById(env, Number(detail[1]));
@@ -3198,6 +3300,7 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
         <button class="agr-btn agr-reject" type="button" data-agr-approve="reject">Reject</button>
         <dialog id="agr-approve-dialog"><form method="post" id="agr-approve-form"><p><label><span>Message</span><textarea name="message" maxlength="500"></textarea></label></p><button class="agr-btn" type="submit">Confirm</button></form></dialog>
       </div></section>` : ''}
+      ${await agrSenderMailHtml(env, deal, usersOrigin(url), { failed: events.some((e) => e.kind === 'email_failed'), heading: 'Send from your email' })}
       ${deal.status === 'void' ? '' : ((await agrDealSignLink(env, deal, usersOrigin(url))) ? `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body">${agrCopyLinkHtml(deal.id, await agrDealSignLink(env, deal, usersOrigin(url)))}</div></section>` : `<section class="agr-block"><h2>Signing link</h2><div class="agr-block-body"><p class="agr-lead">This deal was created before signing links were stored. Issue a new link to copy one.</p><form method="post" action="/admin/deals/${deal.id}/relink"><button class="agr-btn sec" type="submit">Issue a new signing link</button></form></div></section>`)}
       ${owner && agrIsVendor(deal) ? `<section class="agr-block"><h2>Countersign links</h2><div class="agr-block-body">${await agrCounterLinksHtml(env, deal, usersOrigin(url))}</div></section>` : (agrIsVendor(deal) ? `<p>${agrEsc(agrSigningLabel(deal))}</p>` : '')}
       <section class="agr-block"><h2>Payment and commission</h2><div class="agr-block-body"><dl class="agr-dl">

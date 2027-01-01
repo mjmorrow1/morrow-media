@@ -100,6 +100,60 @@ function parseColor(value) {
     }
   }
 
+  // Send from my email + Copy signing link, on the post-send screen and the deal page, desktop and mobile.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE }).catch(() => {});
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto(BASE + '/admin/sales');
+    const stamp = String(Date.now()) + String(viewport.width);
+    await page.fill('input[name="customer_name"]', 'Sender Test ' + viewport.width);
+    await page.fill('input[name="business_name"]', 'Sender Test Co');
+    await page.fill('input[name="customer_email"]', 'sender-' + stamp + '@example.com');
+    await Promise.all([page.waitForNavigation(), page.locator('button[data-agr-send]').click()]);
+    assert(/[?&]sent=\d+/.test(page.url()), 'post-send redirect is missing the sent deal id: ' + page.url());
+    const dealId = (page.url().match(/[?&]sent=(\d+)/) || [])[1];
+    for (const [where, route] of [['post-send screen', null], ['deal page', '/admin/deals/' + dealId]]) {
+      if (route) await page.goto(BASE + route);
+      const panel = page.locator('[data-agr-sender-panel="' + dealId + '"]');
+      assert(await panel.count() === 1, where + ' is missing the send-from-email panel');
+      const gmail = panel.locator('a[data-agr-sender-via="gmail"]');
+      const mailto = panel.locator('a[data-agr-sender-via="mailto"]');
+      const copy = panel.locator('button[data-agr-copy-link]');
+      assert((await gmail.innerText()).trim() === 'Send from my email', where + ' primary button label');
+      assert((await copy.innerText()).trim() === 'Copy signing link', where + ' copy button label');
+      assert((await mailto.innerText()).trim() === 'Open in mail app', where + ' mail app fallback label');
+      const href = await gmail.getAttribute('href');
+      const u = new URL(href);
+      assert(u.origin === 'https://mail.google.com' && u.searchParams.get('view') === 'cm', where + ' Gmail compose link is wrong: ' + href);
+      assert(u.searchParams.get('to') === 'sender-' + stamp + '@example.com', where + ' Gmail link has the wrong recipient');
+      assert(u.searchParams.get('su') === 'Please review and sign your SouthBridge Media agreement', where + ' Gmail link subject: ' + u.searchParams.get('su'));
+      const body = u.searchParams.get('body') || '';
+      const link = await panel.locator('input[id^="sender-link-"]').inputValue();
+      assert(body.startsWith('Hello Sender,') && body.includes('Your SouthBridge Media agreement is ready to review and sign:') && body.includes(link) && body.includes('Best,\nMatt Morrow'), where + ' Gmail body is wrong: ' + body);
+      assert(!/countersign/i.test(href + body), where + ' email includes a countersign link');
+      const mh = await mailto.getAttribute('href');
+      assert(mh.startsWith('mailto:sender-' + stamp + '%40example.com?subject=') && mh.length < 1800, where + ' mailto link is wrong or too long');
+      const bg = await gmail.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert(bg === 'rgb(240, 210, 74)', where + ' primary button is not the yellow action: ' + bg);
+      const copyBg = await copy.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert(copyBg !== 'rgb(240, 210, 74)', where + ' copy button should not use the primary yellow');
+      for (const el of [gmail, copy, mailto]) {
+        await el.focus();
+        const ring = await el.evaluate((node) => { const cs = getComputedStyle(node); return cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2; });
+        assert(ring, where + ' control has no visible focus ring');
+        const box = await el.boundingBox();
+        assert(box && box.height >= 40, where + ' control is too small to tap');
+      }
+      await copy.focus();
+      await page.keyboard.press('Enter');
+      await page.waitForFunction((id) => { const b = document.querySelector('[data-agr-sender-panel="' + id + '"] button[data-agr-copy-link]'); return b && b.textContent === 'Copied'; }, dealId, { timeout: 3000 });
+      const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+      if (clip) assert(clip === link, where + ' clipboard does not contain the signing link');
+      assert(errors.length === 0, where + ' script error: ' + errors.join('; '));
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   console.log('agreements-ui-check passed');
   await browser.close();
 })().catch((err) => {
