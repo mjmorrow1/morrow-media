@@ -1154,7 +1154,9 @@ function assertBase64Pdf(content, label) {
     redirect: 'manual',
   });
   assert(send5.status === 303, 'failed mail should still save the deal');
-  assert(decodeURIComponent(send5.headers.get('location') || '').includes('Copy the signing link'), 'saved send did not tell the sender to copy the signing link');
+  const failLocation = decodeURIComponent(send5.headers.get('location') || '');
+  assert(failLocation.includes('Copy the signing link'), 'saved send did not tell the sender to copy the signing link');
+  assert(failLocation.includes('was NOT sent') && failLocation.includes('nomail@example.com'), 'failed email was not reported to the sender: ' + failLocation);
   const deal5 = db5.prepare('SELECT * FROM agreement_deals WHERE customer_email = ?').get('nomail@example.com');
   assert(deal5, 'deal was not saved after mail failure');
   const failPage = await (await fetch(base5 + '/admin/deals/' + deal5.id, { headers: { cookie: cookie5 } })).text();

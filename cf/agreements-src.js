@@ -1758,6 +1758,7 @@ async function agrClaimSend(env, lockKey) {
   }
 }
 async function agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin) {
+  const result = { ok: false, error: 'Email did not send.', to: email, countersignFailed: [] };
   let mail = { ok: false, error: 'Email did not send.' };
   try {
     const dealMail = await agrDealById(env, dealId);
@@ -1771,12 +1772,23 @@ async function agrDeliverAgreementMail(env, dealId, vendor, email, name, busines
     mail = { ok: false, error: agrMailError(err) };
     console.error('agreement email failed', email, mail.error);
   }
+  result.ok = !!mail.ok;
+  result.error = mail.ok ? '' : String(mail.error || 'Email did not send.');
   try {
     if (!mail.ok) await agrEvent(env, dealId, 'email_failed', mail.error, email);
-    if (vendor) await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
+    if (vendor) result.countersignFailed = await agrSendCountersignMail(env, await agrDealById(env, dealId), origin);
   } catch (err) {
     console.error('agreement follow-up failed', dealId, agrMailError(err));
   }
+  return result;
+}
+function agrMailFailureNote(result, fallback) {
+  const failed = [];
+  if (!result || !result.ok) failed.push((result && result.to) || 'the recipient');
+  for (const to of (result && result.countersignFailed) || []) failed.push(to);
+  if (!failed.length) return fallback;
+  const who = failed.length === 1 ? failed[0] : failed.slice(0, -1).join(', ') + ' and ' + failed[failed.length - 1];
+  return 'The agreement was saved, but the email to ' + who + ' was NOT sent. Copy the signing link below and share it directly.';
 }
 async function agrSendContacts(env, who) {
   const owner = agrIsOwner(who, env);
@@ -2489,6 +2501,7 @@ async function agrEnsureCountersigns(env, deal) {
   }
 }
 async function agrSendCountersignMail(env, deal, origin) {
+  const failed = [];
   await agrEnsureCountersigns(env, deal);
   const rows = await agrCountersignRows(env, deal.id);
   for (const row of rows) {
@@ -2502,6 +2515,7 @@ async function agrSendCountersignMail(env, deal, origin) {
       mail = { ok: false, error: agrMailError(err) };
       console.error('agreement email failed', row.email, mail.error);
     }
+    if (!mail.ok) failed.push(row.email);
     try {
       if (!mail.ok) await agrEvent(env, deal.id, 'email_failed', row.name + ' countersign email failed: ' + mail.error, row.email);
       else await agrEvent(env, deal.id, 'countersign_sent', 'Countersign link sent to ' + row.email + '.', row.email);
@@ -2509,6 +2523,7 @@ async function agrSendCountersignMail(env, deal, origin) {
       console.error('agreement email log failed', row.email, agrMailError(err));
     }
   }
+  return failed;
 }
 async function agrFinalizeVendor(env, deal, plan) {
   await agrAttachSigns(env, deal);
@@ -3108,10 +3123,9 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
       await agrEvent(env, dealId, 'approval', 'Waiting for owner approval.', who.email);
       return new Response(null, { status: 303, headers: { location: sendBack + '?msg=' + encodeURIComponent('Submitted for approval. The customer is emailed after the owner approves.') } });
     }
-    const mailWork = agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin);
-    if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(mailWork);
-    else await mailWork;
-    const note = 'Agreement saved. Copy the signing link below if you need it.';
+    // Wait for delivery so the sender is told when the email did not go out.
+    const mailResult = await agrDeliverAgreementMail(env, dealId, vendor, email, name, business, handle, plan, link, exp, origin);
+    const note = agrMailFailureNote(mailResult, 'Agreement saved. Copy the signing link below if you need it.');
     const next = owner ? (fromSales ? '/admin/sales' : '/admin/deals/' + dealId) : '/admin/deals';
     return new Response(null, { status: 303, headers: { location: next + '?msg=' + encodeURIComponent(note) } });
   }
@@ -3132,9 +3146,9 @@ async function agreementsAdmin(req, env, url, p, who, ctx) {
     const token = await agrOpenToken(env, deal.sign_token_enc);
     const plan = await agrPlan(env, deal.plan_key);
     const link = usersOrigin(url) + '/agreement/' + token;
-    await agrDeliverAgreementMail(env, deal.id, agrIsVendor(deal), deal.customer_email, deal.customer_name, deal.business_name, deal.social_handle, plan, link, deal.token_expires_at, usersOrigin(url));
+    const approvedMail = await agrDeliverAgreementMail(env, deal.id, agrIsVendor(deal), deal.customer_email, deal.customer_name, deal.business_name, deal.social_handle, plan, link, deal.token_expires_at, usersOrigin(url));
     await agrEvent(env, deal.id, 'approved', note || 'Approved.', who.email);
-    return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id + '?msg=' + encodeURIComponent('Agreement approved and sent.') } });
+    return new Response(null, { status: 303, headers: { location: '/admin/deals/' + deal.id + '?msg=' + encodeURIComponent(agrMailFailureNote(approvedMail, 'Agreement approved and sent.')) } });
   }
 
   const relink = p.match(/^\/admin\/deals\/(\d+)\/relink$/);
