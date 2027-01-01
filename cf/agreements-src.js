@@ -318,6 +318,14 @@ body:has(.agr-admin),body:has(.agr-sign),body:has(.agr-recip){background:#F5F6F8
 .agr-pdf-page{position:relative;margin:0;background:#fff;border:1px solid #E4E7EC;border-radius:4px;width:100%;box-shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06)}
 .agr-pdf-page>img,.agr-pdf-page>canvas{display:block;width:100%;height:auto}
 .agr-pdf-page>canvas[hidden]{display:none}
+.agr-pdf-page>img[hidden],.agr-pdf-page>img.is-failed,.agr-thumb img[hidden],.agr-thumb img.is-failed{display:none!important}
+.agr-page-fallback{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:220px;padding:24px;border:1px solid #E4E7EC;background:#fff;color:#101828;text-align:center}
+.agr-page-fallback[hidden]{display:none}
+.agr-page-fallback p{margin:0}
+#agr-adopt-open.agr-needs-adopt,.agr-doc-tag.agr-needs-adopt,button.agr-tag.agr-needs-adopt{border-color:#DC2626;box-shadow:0 0 0 3px rgba(220,38,38,.25),0 0 12px rgba(220,38,38,.35);animation:agr-adopt-pulse 2.4s ease-in-out infinite}
+#agr-adopt-open.agr-needs-adopt:focus-visible,.agr-doc-tag.agr-needs-adopt:focus-visible,button.agr-tag.agr-needs-adopt:focus-visible{outline:3px solid #143028;outline-offset:3px}
+@keyframes agr-adopt-pulse{0%,100%{box-shadow:0 0 0 3px rgba(220,38,38,.22),0 0 10px rgba(220,38,38,.28)}50%{box-shadow:0 0 0 4px rgba(220,38,38,.32),0 0 16px rgba(220,38,38,.42)}}
+@media (prefers-reduced-motion:reduce){#agr-adopt-open.agr-needs-adopt,.agr-doc-tag.agr-needs-adopt,button.agr-tag.agr-needs-adopt{animation:none}}
 .agr-pdf-tags{position:absolute;inset:0}
 .agr-doc-tag,.agr-doc-field{position:absolute;margin:0;min-height:0;padding:0 2px;box-sizing:border-box;overflow:hidden}
 .agr-doc-ink,.agr-doc-date,.agr-doc-text{overflow:visible}
@@ -579,7 +587,16 @@ const AGR_JS = `
     showPreview(initPreview, drawnInit, currentInitials());
   }
   var signing = false;
+  function updateAdoptGlow(){
+    var openBtn = document.getElementById('agr-adopt-open');
+    if (openBtn) openBtn.classList.toggle('agr-needs-adopt', !adopted);
+    tags.forEach(function(tag){
+      var pending = !adopted && !tag.classList.contains('done') && !done[tag.getAttribute('data-spot')];
+      tag.classList.toggle('agr-needs-adopt', pending);
+    });
+  }
   function refresh(){
+    updateAdoptGlow();
     var required = tags.length;
     var complete = tags.filter(function(tag){ return done[tag.getAttribute('data-spot')]; }).length;
     var tagsDone = required > 0 && complete === required;
@@ -821,8 +838,16 @@ const AGR_JS = `
     setVal(form, 'creator_email', row.email);
     setVal(form, 'creator_phone', row.phone);
   }
+  function onContactPick(e){
+    var sel = e.target;
+    if (!sel || !sel.matches || !sel.matches('select[data-agr-contact]')) return;
+    var form = sel.form || (sel.closest && sel.closest('form'));
+    if (form) fill(form, !sel.value);
+  }
+  document.addEventListener('change', onContactPick);
+  document.addEventListener('input', onContactPick);
   document.querySelectorAll('select[data-agr-contact]').forEach(function(sel){
-    sel.addEventListener('change', function(){ fill(sel.form, !sel.value); });
+    sel.addEventListener('change', function(){ fill(sel.form || sel.closest('form'), !sel.value); });
   });
   document.querySelectorAll('select[data-agr-kind]').forEach(function(sel){
     sel.addEventListener('change', function(){
@@ -876,12 +901,30 @@ const AGR_JS = `
   });
   var printBtn = document.getElementById('agr-print');
   if (printBtn) printBtn.addEventListener('click', function(){ window.print(); });
-  var missing = false;
-  root.querySelectorAll('img[data-agr-page-img]').forEach(function(img){
-    img.addEventListener('error', function(){ missing = true; img.hidden = true; var canvas = img.parentNode.querySelector('canvas'); if (canvas) canvas.hidden = false; });
-  });
+  var pageImgs = Array.prototype.slice.call(root.querySelectorAll('img[data-agr-page-img]'));
+  var rendering = false;
+  function markFailed(img){
+    img.classList.add('is-failed');
+    img.hidden = true;
+    img.setAttribute('aria-hidden', 'true');
+  }
+  function failedPages(){
+    return pageImgs.filter(function(img){ return img.classList.contains('is-failed') || (img.complete && img.naturalWidth === 0); });
+  }
+  function showRetry(){
+    failedPages().forEach(function(img){
+      markFailed(img);
+      var box = img.parentNode.querySelector('.agr-page-fallback');
+      var canvas = img.parentNode.querySelector('canvas');
+      if (canvas) canvas.hidden = true;
+      if (box) box.hidden = false;
+    });
+  }
   function fallbackPdf(){
-    if (!missing) return;
+    var failed = failedPages();
+    if (!failed.length || rendering) return;
+    failed.forEach(markFailed);
+    rendering = true;
     import('/agreement-assets/pdf.min.mjs').then(function(pdfjsLib){
       pdfjsLib.GlobalWorkerOptions.workerSrc = '/agreement-assets/pdf.worker.min.mjs';
       return pdfjsLib.getDocument(root.getAttribute('data-pdf')).promise;
@@ -891,17 +934,45 @@ const AGR_JS = `
         chain = chain.then(function(){
           return pdf.getPage(Number(pageEl.getAttribute('data-page'))).then(function(pdfPage){
             var canvas = pageEl.querySelector('canvas');
+            var img = pageEl.querySelector('img[data-agr-page-img]');
             var viewport = pdfPage.getViewport({ scale: 816 / pdfPage.getViewport({ scale: 1 }).width });
             canvas.width = viewport.width;
             canvas.height = viewport.height;
-            canvas.hidden = false;
-            return pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise;
+            return pdfPage.render({ canvasContext: canvas.getContext('2d'), viewport: viewport }).promise.then(function(){
+              canvas.hidden = false;
+              if (img) markFailed(img);
+              var box = pageEl.querySelector('.agr-page-fallback');
+              if (box) box.hidden = true;
+            });
           });
         });
       });
-      return chain;
-    }).catch(function(){});
+      return chain.then(function(){ rendering = false; });
+    }).catch(function(){
+      rendering = false;
+      showRetry();
+    });
   }
+  pageImgs.forEach(function(img){
+    img.addEventListener('error', function(){ markFailed(img); fallbackPdf(); });
+  });
+  root.querySelectorAll('.agr-thumb img').forEach(function(img){
+    img.addEventListener('error', function(){ img.hidden = true; img.classList.add('is-failed'); });
+    if (img.complete && img.naturalWidth === 0) { img.hidden = true; img.classList.add('is-failed'); }
+  });
+  root.querySelectorAll('[data-agr-page-retry]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      root.querySelectorAll('.agr-page-fallback').forEach(function(box){ box.hidden = true; });
+      failedPages().forEach(function(img){
+        var src = img.getAttribute('src').split('?')[0];
+        img.classList.remove('is-failed');
+        img.removeAttribute('aria-hidden');
+        img.hidden = false;
+        img.src = src + '?retry=' + Date.now();
+      });
+      setTimeout(fallbackPdf, 1500);
+    });
+  });
   setTimeout(fallbackPdf, 800);
   var form = document.getElementById('agr-sign-form');
   if (!form) return;
@@ -922,7 +993,17 @@ const AGR_JS = `
   var done = {};
   var adopted = false;
   function requiredTags(){ return tags.filter(function(tag){ return tag.getAttribute('data-required') === '1'; }); }
+  function updateAdoptGlow(){
+    var openBtn = document.getElementById('agr-adopt-open');
+    if (openBtn) openBtn.classList.toggle('agr-needs-adopt', !adopted);
+    tags.forEach(function(tag){
+      var kind = tag.getAttribute('data-field-type');
+      var pending = !adopted && tag.getAttribute('data-required') === '1' && !tag.classList.contains('done') && (kind === 'signature' || kind === 'initials');
+      tag.classList.toggle('agr-needs-adopt', pending);
+    });
+  }
   function refresh(){
+    updateAdoptGlow();
     var req = requiredTags();
     var complete = req.filter(function(tag){ return done[tag.getAttribute('data-field-id')]; }).length;
     var readyTags = req.length > 0 && complete === req.length;
